@@ -1,9 +1,9 @@
 # TraceLens — Persistent Project Context
 
 **Document Purpose:** Living operational and architectural reference for TraceLens, maintained across all engineering phases to guarantee continuity, trace design decisions, and track implementation progress against specifications.  
-**Current Phase:** Phase 03 Complete  
+**Current Phase:** Phase 04 Complete  
 **Last Updated:** 2026-11-29  
-**Version:** 1.3.0  
+**Version:** 1.4.0  
 
 ---
 
@@ -286,9 +286,10 @@ Phase 01 established the core application foundation and development environment
   - `test_auth_registration_and_login`: PASSED (Argon2id hashing, HttpOnly session cookie, /auth/me, logout revocation)
   - `test_workspace_crud_and_rbac`: PASSED (Role enforcement: Owner, Admin, Engineer, Viewer; cross-tenant protection; project creation permissions)
   - `test_ingestion_key_and_telemetry_pipeline`: PASSED (Key generation, X-TraceLens-Key auth, OTLP payload parsing for logs, spans, and metrics, key revocation rejection)
-  - **Summary:** 26 passed in 4.71 seconds, 0 failures, 0 warnings.
+  - `test_telemetry_query_services_and_isolation`: PASSED (Log search by severity/keyword/time, trace aggregation, waterfall span trees, correlated logs, metric time-series queries, strict cross-tenant isolation enforcement)
+  - **Summary:** 27 passed in 4.25 seconds, 0 failures, 0 warnings.
 - **Frontend Production Build:**
-  - Next.js production build (`pnpm run build`): Completed with 0 errors. Static pages compiled and type-checked cleanly.
+  - Next.js production build (`pnpm run build`): Completed with 0 errors. Static pages compiled and type-checked cleanly with full Telemetry Explorer.
 - **Live Endpoint Verification:**
   - Probed `/healthz`, `/readyz`, `/api/v1/health` with `TestClient`: Status 200 OK, valid JSON envelopes, `X-Request-ID` and `X-Response-Time-Ms` headers confirmed.
 - **Docker-Free Server Startup Verification (`node scripts/test-servers.js`):**
@@ -308,16 +309,16 @@ Phase 01 established the core application foundation and development environment
 
 ## 11. Incomplete Work & Remaining Tasks
 
-- Phase 03 scope (Authentication, Session Management, Workspaces, RBAC, ClickHouse schemas, Ingestion Gateway, Ingestion Keys, and Web UI) is 100% complete and verified.
-- Telemetry query endpoints (logs, traces, metrics query services) belong to Phase 04.
-- Alert evaluation engine and incident lifecycle belong to Phase 05.
+- Phase 04 scope (ClickHouse telemetry query layer, log search, trace list, trace detail waterfall, metric series query, and Next.js Telemetry Explorer UI) is 100% complete and verified.
+- Alert evaluation engine and incident management belong to Phase 05.
+- Evidence-grounded AI root-cause investigation belongs to Phase 06.
 
 ---
 
 ## 12. Dependencies & Prerequisites for Upcoming Phases
 
-- **Phase 04 Prerequisites:** Phase 03 complete (Satisfied).
-- **Phase 04 Target Scope:** Analytical telemetry query services for ClickHouse (`GET /projects/{id}/logs`, `GET /projects/{id}/traces`, `GET /projects/{id}/metrics/query`), time-range filtering, and aggregation.
+- **Phase 05 Prerequisites:** Phase 04 complete (Satisfied).
+- **Phase 05 Target Scope:** Alert rule evaluation against ClickHouse telemetry queries, incident generation with fingerprint deduplication, incident event timeline, runbook mapping, and alert notification dispatch.
 
 ---
 
@@ -329,8 +330,8 @@ Phase 01 established the core application foundation and development environment
 | **Phase 01: Core Project Foundation & Tooling** | **DONE** | Monorepo layout, settings, logging, errors, health probes, Next.js baseline, Docker Compose, 13/13 tests passing. |
 | **Phase 02: Database Architecture, Schema Design & Migrations** | **DONE** | 13 relational tables, Alembic async migrations, cross-dialect GUID/JSONType, tenant-scoped repositories, 23/23 tests passing. |
 | **Phase 03: Authentication, RBAC & Ingestion Pipeline** | **DONE** | Argon2id auth, session cookies, RBAC matrix, ClickHouse DDL, Ingestion gateway & keys, Next.js UI, 26/26 tests passing. |
-| **Phase 04: Telemetry Query Services** | **PENDING** | Ready to begin upon approval. |
-| **Phase 05: Alerts & Incidents Engine** | **PENDING** | Blocked on Phase 04. |
+| **Phase 04: Telemetry Query Services** | **DONE** | ClickHouse query service, log search, trace waterfall, metrics timeseries, multi-tenant isolation, Telemetry Explorer UI, 27/27 tests passing. |
+| **Phase 05: Alerts & Incidents Engine** | **PENDING** | Ready to begin upon approval. |
 | **Phase 06: Evidence-Grounded AI Pipeline** | **PENDING** | Blocked on Phase 05. |
 | **Phase 07: Next.js Web UI & Design System** | **PENDING** | Blocked on Phases 02, 04, 05, 06. |
 | **Phase 08: Sample App & Verification** | **PENDING** | Blocked on Phase 07. |
@@ -339,5 +340,5 @@ Phase 01 established the core application foundation and development environment
 
 ## 14. Recommended Next Implementation Phase
 
-**Phase 04 — Telemetry Query Services & ClickHouse Analytical Engine**  
-Focus: Implement REST query endpoints for ingested telemetry (logs search with attribute filtering, distributed trace waterfall queries, time-series metric aggregations) and pagination services.
+**Phase 05 — Alert Evaluation Engine & Incident Management**  
+Focus: Implement periodic metric and log threshold evaluation workers against ClickHouse query services, incident deduplication with alert fingerprints, incident state transitions (`triggered`, `acknowledged`, `resolved`), and operational runbook mapping.

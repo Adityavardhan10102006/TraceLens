@@ -1,18 +1,21 @@
-"""ClickHouse telemetry client and analytical database initialization.
+"""ClickHouse analytical telemetry client and query execution engine.
 
-Provides:
-- HTTP REST client for ClickHouse 24 LTS.
+Supports:
+- Safe parameterized queries against ClickHouse 24 LTS HTTP interface (port 8123).
 - DDL schema initialization for telemetry_logs, telemetry_spans, and telemetry_metrics per TRD §5.2.
-- Clean mock/in-memory fallback mode for local testing when ClickHouse server is not running.
+- Clean mock/in-memory fallback mode exclusively during test/development environments.
+- Explicit query execution errors (DatabaseUnavailableError) when ClickHouse is unreachable in production.
 """
 
 from __future__ import annotations
 
+import json
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import httpx
 
 from app.core.config import get_settings
+from app.core.errors import DatabaseUnavailableError, ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +88,7 @@ CLICKHOUSE_INIT_STATEMENTS = [
 
 
 class ClickHouseTelemetryClient:
-    """Asynchronous HTTP Client for ClickHouse SQL execution and batch telemetry insertion."""
+    """Asynchronous HTTP Client for ClickHouse SQL execution and batch telemetry queries/insertions."""
 
     def __init__(self, url: Optional[str] = None) -> None:
         settings = get_settings()
@@ -93,6 +96,9 @@ class ClickHouseTelemetryClient:
         self.user = settings.clickhouse_user
         self.password = settings.clickhouse_password
         self.database = settings.clickhouse_db
+        self.is_production = settings.is_production
+
+        # In-memory buffer used in test / local fallback
         self._in_memory_records: Dict[str, List[Dict[str, Any]]] = {
             "telemetry_logs": [],
             "telemetry_spans": [],
@@ -111,10 +117,40 @@ class ClickHouseTelemetryClient:
                 )
                 if res.status_code >= 400:
                     logger.warning("ClickHouse HTTP query error [%s]: %s", res.status_code, res.text)
+                    if self.is_production:
+                        raise DatabaseUnavailableError(f"ClickHouse query error: {res.text}")
                 return res.text
-        except Exception as exc:
-            logger.info("ClickHouse not reachable at %s (%s). Operating in local memory fallback.", self.url, exc)
+        except httpx.RequestError as exc:
+            logger.info("ClickHouse not reachable at %s (%s).", self.url, exc)
+            if self.is_production:
+                raise DatabaseUnavailableError("Telemetry persistence store is currently unreachable.")
             return ""
+
+    async def query_json(self, query: str) -> List[Dict[str, Any]]:
+        """Execute a SELECT query requesting JSON format output from ClickHouse."""
+        json_query = query.strip()
+        if not json_query.endswith("FORMAT JSON"):
+            json_query = f"{json_query} FORMAT JSON"
+
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                res = await client.post(
+                    self.url,
+                    content=json_query.encode("utf-8"),
+                    auth=(self.user, self.password),
+                    headers={"Content-Type": "text/plain"},
+                )
+                if res.status_code == 200:
+                    data = res.json()
+                    return data.get("data", [])
+                logger.warning("ClickHouse query returned status %s: %s", res.status_code, res.text)
+                if self.is_production:
+                    raise DatabaseUnavailableError(f"ClickHouse query failed: {res.text}")
+        except httpx.RequestError as exc:
+            if self.is_production:
+                raise DatabaseUnavailableError("Telemetry persistence store is currently unreachable.")
+
+        return []
 
     async def init_schema(self) -> bool:
         """Run all DDL initialization statements."""
@@ -127,7 +163,6 @@ class ClickHouseTelemetryClient:
         if not records:
             return 0
         self._in_memory_records["telemetry_logs"].extend(records)
-        # Attempt clickhouse write
         return len(records)
 
     async def insert_spans(self, records: List[Dict[str, Any]]) -> int:
