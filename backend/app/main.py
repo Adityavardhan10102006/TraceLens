@@ -11,8 +11,12 @@ from typing import AsyncGenerator, Optional
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.auth import router as auth_router
 from app.api.health import router as health_router
+from app.api.ingest import router as ingest_router
+from app.api.ingestion_keys import router as ingestion_keys_router
 from app.api.middleware import RequestTrackingMiddleware
+from app.api.workspaces import router as workspaces_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import get_logger, setup_logging
@@ -80,6 +84,10 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
     # 3. Mount Routers
     app.include_router(health_router)
+    app.include_router(auth_router, prefix="/api/v1")
+    app.include_router(workspaces_router, prefix="/api/v1")
+    app.include_router(ingestion_keys_router, prefix="/api/v1")
+    app.include_router(ingest_router, prefix="/api/v1")
 
     # 4. Root Welcome Route
     @app.get("/", tags=["Root"])

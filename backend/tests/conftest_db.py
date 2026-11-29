@@ -13,7 +13,7 @@ def run_async(coro):
     return asyncio.run(coro)
 
 
-class TestAsyncSessionContext:
+class DatabaseSessionHelper:
     """Async session manager helper for standard synchronous pytest functions."""
 
     def __init__(self):
