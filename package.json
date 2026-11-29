@@ -1,0 +1,23 @@
+{
+  "name": "tracelens-root",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TraceLens — Self-hosted observability platform with AI-assisted incident investigation",
+  "scripts": {
+    "dev": "concurrently -k -p \"[{name}]\" -n \"FASTAPI,NEXTJS\" -c \"cyan.bold,green.bold\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "python -m uvicorn app.main:app --app-dir backend --reload --port 8000",
+    "dev:frontend": "npm --prefix apps/web run dev",
+    "dev:worker": "python -c \"import sys; sys.path.insert(0, 'backend'); from app.workers.main import main; import asyncio; asyncio.run(main())\"",
+    "test": "npm run test:backend",
+    "test:backend": "python -m pytest backend/tests",
+    "test:backend:verbose": "python -m pytest backend/tests -v",
+    "build:frontend": "npm --prefix apps/web run build",
+    "install:all": "npm install && npm --prefix apps/web install",
+    "health:check": "python -c \"import urllib.request, json; print('Liveness:', json.loads(urllib.request.urlopen('http://localhost:8000/healthz').read().decode())); print('Readiness:', json.loads(urllib.request.urlopen('http://localhost:8000/readyz').read().decode()))\"",
+    "status": "node scripts/status.js",
+    "stop": "node scripts/stop.js"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
