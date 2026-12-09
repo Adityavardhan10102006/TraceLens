@@ -11,12 +11,16 @@ from typing import AsyncGenerator, Optional
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.alerts import router as alerts_router
 from app.api.auth import router as auth_router
 from app.api.health import router as health_router
+from app.api.incidents import router as incidents_router
 from app.api.ingest import router as ingest_router
 from app.api.ingestion_keys import router as ingestion_keys_router
+from app.api.investigations import router as investigations_router
 from app.api.middleware import RequestTrackingMiddleware
 from app.api.queries import router as queries_router
+from app.api.runbooks import router as runbooks_router
 from app.api.workspaces import router as workspaces_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
@@ -90,6 +94,10 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     app.include_router(ingestion_keys_router, prefix="/api/v1")
     app.include_router(ingest_router, prefix="/api/v1")
     app.include_router(queries_router, prefix="/api/v1")
+    app.include_router(alerts_router, prefix="/api/v1")
+    app.include_router(incidents_router, prefix="/api/v1")
+    app.include_router(runbooks_router, prefix="/api/v1")
+    app.include_router(investigations_router, prefix="/api/v1")
 
     # 4. Root Welcome Route
     @app.get("/", tags=["Root"])

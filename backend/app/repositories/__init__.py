@@ -4,7 +4,9 @@ from app.repositories.base import BaseRepository, TenantScopedRepository
 from app.repositories.incident import (
     AIInvestigationRepository,
     AlertRuleRepository,
+    IncidentEventRepository,
     IncidentRepository,
+    RunbookRepository,
 )
 from app.repositories.user import SessionRepository, UserRepository
 from app.repositories.workspace import (
@@ -24,6 +26,8 @@ __all__ = [
     "ServiceRepository",
     "IngestionKeyRepository",
     "IncidentRepository",
+    "IncidentEventRepository",
     "AlertRuleRepository",
+    "RunbookRepository",
     "AIInvestigationRepository",
 ]

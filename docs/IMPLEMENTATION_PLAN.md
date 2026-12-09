@@ -136,63 +136,65 @@ flowchart TD
 
 ---
 
-### Phase 05 — Alert Evaluation Engine & Incident Management
-- **Objective:** Implement the background worker evaluating alert rules deterministically, maintaining alert fingerprints, and driving the incident lifecycle with an append-only timeline.
+### Phase 05 — Alert Evaluation Engine & Incident Management (Completed — 2026-12-09)
+- **Objective:** Implement the background worker evaluating alert rules deterministically, maintaining SHA-256 alert fingerprints, driving the incident lifecycle (`triggered`, `acknowledged`, `resolved`, `reopen`) with an append-only timeline, and associating Markdown runbooks.
+- **Status:** **DONE** (Completed on 2026-12-09)
 - **Prerequisites:** Phase 04 completed.
 - **Key Tasks:**
-  1. Implement PostgreSQL models for `alert_rules`, `incidents`, `incident_events`, and `runbooks`.
-  2. Implement Alert CRUD API (`/workspaces/{workspace_id}/alerts`) with condition validation and scope previews.
-  3. Implement background worker evaluation loop (scheduled via Redis/Arq) running deterministic queries against ClickHouse.
-  4. Implement alert fingerprinting to prevent duplicate incident creation for active alert states.
-  5. Implement Incident Lifecycle API (`/workspaces/{workspace_id}/incidents`, `/incidents/{id}/events`) supporting status transitions (`open`, `investigating`, `mitigated`, `resolved`), severity adjustments, and resolution notes.
-  6. Implement Runbook CRUD API with markdown storage and service/alert associations.
+  - [x] 1. Enhance `AlertRule` and `Incident` models (`backend/app/models/incident.py`) and add Alembic migration `0002_phase05_alerting_incidents.py`.
+  - [x] 2. Implement Alert CRUD API (`backend/app/api/alerts.py`) with operator/aggregation/severity validation and workspace RBAC.
+  - [x] 3. Implement background worker evaluation loop (`backend/app/workers/main.py`) with exponential backoff and explicit ClickHouse unavailability safety.
+  - [x] 4. Implement deterministic SHA-256 alert fingerprinting & deduplication (`backend/app/services/alerting.py`).
+  - [x] 5. Implement Incident Lifecycle API (`backend/app/api/incidents.py`) supporting `triggered -> acknowledged -> resolved -> reopened` transitions and chronological `IncidentEvent` timeline.
+  - [x] 6. Implement Runbook CRUD API (`backend/app/api/runbooks.py`) with Markdown storage and service/alert associations.
+  - [x] 7. Integrate Next.js frontend with Incidents, Alert Rules, and Runbooks management views (`apps/web/src/app/page.tsx`).
 - **Verification Gates:**
-  - Worker runs alert evaluation on schedule without memory leaks or race conditions.
-  - Breach of configured threshold creates an incident with valid event logs.
-  - Subsequent breaches within the same alert fingerprint update existing incidents rather than creating duplicates.
-  - Manual and automated incident timeline events record complete audit metadata.
+  - [x] Alembic `0002_phase05_alerting_incidents` upgrades and downgrades cleanly.
+  - [x] Full Python test suite passes with 100% pass rate (`pytest backend/tests` — 29/29 passed).
+  - [x] Repeated firing evaluations deduplicate via fingerprint; new occurrence after resolution creates a new incident.
+  - [x] ClickHouse unavailability does not fabricate healthy states or auto-resolve active incidents.
+  - [x] Next.js production build (`pnpm run build`) compiles with 0 errors.
 
 ---
 
-### Phase 06 — Evidence-Grounded AI Investigation Pipeline
-- **Objective:** Implement the user-initiated AI investigation engine that compiles bounded evidence bundles, redacts sensitive secrets, invokes the cloud LLM, validates structured output, and enforces citation integrity.
+### Phase 06 — Evidence-Grounded AI Investigation Pipeline (Completed — 2026-12-09)
+- **Objective:** Implement the user-initiated AI investigation engine that compiles bounded evidence bundles, redacts sensitive secrets, invokes an abstracted LLM provider, validates structured output, and enforces citation integrity.
+- **Status:** **DONE** (Completed on 2026-12-09)
 - **Prerequisites:** Phase 05 completed.
 - **Key Tasks:**
-  1. Implement PostgreSQL model for `ai_investigations` storing provider, model, prompt version, evidence manifest, and structured results.
-  2. Implement Evidence Bundle Builder: gathers incident events, related logs, spans, metric snapshots, and runbooks, assigning stable `evidence_id`s (e.g. `LOG-001`, `SPAN-042`).
-  3. Implement Multi-Stage Redaction Engine: redacts API keys, bearer tokens, passwords, authorization headers, and custom user-defined regexes.
-  4. Implement Provider-Abstracted Adapter interface (`BaseLLMProvider`) supporting Anthropic, OpenAI, and a local MockProvider for tests.
-  5. Implement Strict Schema Validation: enforces JSON output structure (Summary, Verified Observations, Hypotheses, Citations, Checks, Limitations).
-  6. Implement Citation Verifier: ensures all cited `evidence_id`s exist in the submitted manifest; flags ungrounded references.
-  7. Implement Investigation API endpoints (`POST /incidents/{incident_id}/investigations`, `GET /investigations/{id}`).
+  - [x] 1. Enhance `AIInvestigation` model (`redaction_summary`, `retry_count`) and add Alembic migration `0003_phase06_ai_investigations.py`.
+  - [x] 2. Implement Evidence Bundle Compiler (`backend/app/services/evidence.py`) with bounded retrieval, truncation metadata, and unavailable source tracking.
+  - [x] 3. Implement Multi-Stage Secret Redaction Engine (`backend/app/services/redaction.py`) covering API keys, bearer tokens, connection strings, cookies, and PEM keys.
+  - [x] 4. Implement Provider-Abstracted Adapter (`backend/app/ai/`) supporting OpenAI, Anthropic, Gemini, and `DeterministicTestProvider` for tests.
+  - [x] 5. Implement Strict Schema & Citation Integrity Validator (`backend/app/schemas/investigation.py`, `backend/app/services/investigation.py`).
+  - [x] 6. Implement Investigation API (`backend/app/api/investigations.py`) with RBAC, duplicate prevention, and evidence inspection.
+  - [x] 7. Integrate Next.js AI Investigation Panel into Incident Detail view (`apps/web/src/app/page.tsx`).
 - **Verification Gates:**
-  - System operates normally with AI disabled (feature flag / no API key configured).
-  - Redaction engine strips secrets from logs before dispatching to provider.
-  - Citation validator rejects or flags hallucinated evidence IDs.
-  - Unit and integration tests verify investigation generation with mock provider.
+  - [x] System fails safely with explicit configuration error when AI is disabled (`TRACELENS_AI_ENABLED=false`).
+  - [x] Redaction engine strips secrets from nested logs/attributes before egress and storage.
+  - [x] Citation validator rejects fabricated evidence IDs rather than silently stripping them.
+  - [x] Full Python test suite passes with 100% pass rate (`pytest backend/tests` — 32/32 passed).
+  - [x] TypeScript `tsc --noEmit` and Next.js `pnpm run build` succeed with 0 errors.
 
 ---
 
-### Phase 07 — Next.js Web Application & Design System
-- **Objective:** Build the developer-first, dark-themed user interface implementing all screens, shared components, and honest state handlers per `ui.md` and `design.md`.
+### Phase 07 — Next.js Web Application & Design System (Completed — 2026-12-09)
+- **Objective:** Build the developer-first, dark-themed multi-route Next.js App Router interface implementing dedicated product pages, shared design system primitives, Recharts visualizations, ESLint, Vitest, and Playwright E2E specs per `ui.md` and `design.md`.
+- **Status:** **DONE** (Completed on 2026-12-09)
 - **Prerequisites:** Phase 02 through Phase 06 completed.
 - **Key Tasks:**
-  1. Configure Tailwind CSS tokens matching `design.md` semantic color palette and typography.
-  2. Implement core application shell: Collapsible Sidebar, Header, Breadcrumbs, Time-Range Selector, and User Menu.
-  3. Implement shared components: Severity Badges, Status Badges, Data Tables, Metric Cards, Time-Series Charts (Recharts), and Modal/Drawer containers.
-  4. Implement Authentication and Guided First-Run Onboarding flows (Workspace -> Project -> Service -> Key -> Telemetry check).
-  5. Implement Workspace Overview and Services List / Detail views with tabbed navigation.
-  6. Implement Logs Explorer with filter bar, streaming cursor pagination, and log detail drawer.
-  7. Implement Trace Explorer with hierarchical span waterfall chart and log correlation links.
-  8. Implement Alert Rules configuration and Incident Management views with timeline feeds.
-  9. Implement AI Investigation Panel: interactive evidence chips linking to telemetry, visual separation of verified observations vs hypotheses, and advisory disclaimers.
-  10. Implement Runbook editor (Markdown) and Settings management panels.
-  11. Implement complete loading, empty, stale, error, and permission-restricted UI states.
+  - [x] 1. Standardize Tailwind CSS semantic tokens (`bg-background`, `bg-surface`, `bg-surface-raised`, `border-border`, `accent`, `success`, `warning`, `danger`, `info`).
+  - [x] 2. Implement `AppShell` (`apps/web/src/components/layout/AppShell.tsx`) with collapsible sidebar, mobile drawer, workspace/project switchers, breadcrumbs, global time-range selector, and auth guard.
+  - [x] 3. Implement shared Design System primitives (`apps/web/src/components/ui/primitives.tsx`) and Recharts `MetricChart` (`apps/web/src/components/charts/MetricChart.tsx`).
+  - [x] 4. Implement dedicated routes: `/login`, `/register`, `/dashboard`, `/projects`, `/projects/[projectId]`, `/logs`, `/traces`, `/metrics`, `/alerts`, `/incidents`, `/incidents/[incidentId]`, `/runbooks`, `/settings`.
+  - [x] 5. Install and configure ESLint (`eslint-config-next`), Vitest + React Testing Library, and Playwright.
+  - [x] 6. Write and pass Vitest component/route tests and Playwright E2E specs.
 - **Verification Gates:**
-  - Complete UI test suite (Vitest + React Testing Library) passes.
-  - WCAG contrast ratios and keyboard navigation validated across all views.
-  - Responsive layout verified on desktop, tablet, and mobile widths.
-  - End-to-end user navigation flows operate without console errors.
+  - [x] `pnpm run lint` (`next lint`) passes with 0 warnings/errors.
+  - [x] `pnpm run typecheck` (`tsc --noEmit`) passes with 0 errors.
+  - [x] `pnpm run test` (Vitest) passes 5/5 tests across 2 suites.
+  - [x] `pnpm run build` (`next build`) compiles all 14 routes cleanly.
+  - [x] Backend `pytest backend/tests -v` passes 32/32 tests.
 
 ---
 

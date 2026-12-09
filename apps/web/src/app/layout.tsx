@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { AppProvider } from "@/components/providers/AppProvider";
 
 export const metadata: Metadata = {
   title: "TraceLens — Observability & AI Incident Investigation",
@@ -18,7 +19,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className="bg-background text-text-primary antialiased min-h-screen">
-        <main className="min-h-screen flex flex-col">{children}</main>
+        <AppProvider>{children}</AppProvider>
       </body>
     </html>
   );

@@ -131,7 +131,7 @@ def test_incident_repository_lifecycle():
             assert ack is not None
             assert ack.status == "acknowledged"
             assert ack.acknowledged_at is not None
-            assert ack.assigned_to == user.id
+            assert ack.assignee_id == user.id
 
             # 4. Resolve incident
             res = await inc_repo.resolve_incident(incident.id, ws.id)

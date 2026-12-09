@@ -122,6 +122,7 @@ async def ingest_telemetry(
             "workspace_id": str(ws_id),
             "project_id": str(proj_id),
             "service_id": str(uuid.uuid4()),
+            "service_name": metric.service_name or "default-service",
             "metric_name": metric.metric_name,
             "metric_type": metric.metric_type,
             "unit": metric.unit,

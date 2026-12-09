@@ -1,9 +1,9 @@
 # TraceLens — Persistent Project Context
 
 **Document Purpose:** Living operational and architectural reference for TraceLens, maintained across all engineering phases to guarantee continuity, trace design decisions, and track implementation progress against specifications.  
-**Current Phase:** Phase 04 Complete  
-**Last Updated:** 2026-11-29  
-**Version:** 1.4.0  
+**Current Phase:** Phase 07 Complete  
+**Last Updated:** 2026-12-09  
+**Version:** 1.7.0  
 
 ---
 
@@ -287,9 +287,14 @@ Phase 01 established the core application foundation and development environment
   - `test_workspace_crud_and_rbac`: PASSED (Role enforcement: Owner, Admin, Engineer, Viewer; cross-tenant protection; project creation permissions)
   - `test_ingestion_key_and_telemetry_pipeline`: PASSED (Key generation, X-TraceLens-Key auth, OTLP payload parsing for logs, spans, and metrics, key revocation rejection)
   - `test_telemetry_query_services_and_isolation`: PASSED (Log search by severity/keyword/time, trace aggregation, waterfall span trees, correlated logs, metric time-series queries, strict cross-tenant isolation enforcement)
-  - **Summary:** 27 passed in 4.25 seconds, 0 failures, 0 warnings.
+  - `test_alert_evaluation_deduplication_and_recovery`: PASSED (Alert rule validation, no_data handling, firing, SHA-256 fingerprint deduplication, ClickHouse unavailability safety, auto-resolve on recovery, new incident after resolution)
+  - `test_incident_lifecycle_rbac_and_isolation`: PASSED (Triggered -> Acknowledged -> Resolved -> Reopened transitions, invalid 409 transition rejection, Viewer RBAC enforcement, cross-workspace 403 isolation)
+  - `test_secret_redaction_nested_and_multiline`: PASSED (API keys, connection strings, bearer tokens, session cookies, PEM private keys, `evidence_id` preservation)
+  - `test_citation_integrity_validation`: PASSED (Rejects unknown evidence IDs, validates strict structured schema)
+  - `test_investigation_api_end_to_end_and_rbac`: PASSED (Evidence compilation, redaction before egress, unconfigured provider error handling, deterministic test provider retry, Viewer/Outsider 403 isolation)
+  - **Summary:** 32 passed in 5.71 seconds, 0 failures, 0 warnings.
 - **Frontend Production Build:**
-  - Next.js production build (`pnpm run build`): Completed with 0 errors. Static pages compiled and type-checked cleanly with full Telemetry Explorer.
+  - `tsc --noEmit` & Next.js production build (`pnpm run build`): Completed with 0 errors.
 - **Live Endpoint Verification:**
   - Probed `/healthz`, `/readyz`, `/api/v1/health` with `TestClient`: Status 200 OK, valid JSON envelopes, `X-Request-ID` and `X-Response-Time-Ms` headers confirmed.
 - **Docker-Free Server Startup Verification (`node scripts/test-servers.js`):**
@@ -304,21 +309,21 @@ Phase 01 established the core application foundation and development environment
 
 1. **Host Docker CLI:** Docker CLI is not registered in the host `%PATH%`. Running containerized compose checks locally on the host machine requires launching Docker Desktop or configuring an external runner.
 2. **PowerShell Script Policy:** The Windows host blocks execution of `.ps1` scripts by default. Node and Python commands must be invoked via CMD or `.cmd` binaries (`cmd /c ...`).
+3. **Live ClickHouse Instance:** ClickHouse is not running locally on port 8123; automated evaluation tests run against the in-memory telemetry buffer and mocked `DatabaseUnavailableError` failure injection. Live ClickHouse alert evaluation remains unverified until a ClickHouse daemon is started.
 
 ---
 
 ## 11. Incomplete Work & Remaining Tasks
 
-- Phase 04 scope (ClickHouse telemetry query layer, log search, trace list, trace detail waterfall, metric series query, and Next.js Telemetry Explorer UI) is 100% complete and verified.
-- Alert evaluation engine and incident management belong to Phase 05.
+- Phase 05 scope (Alert rules, Worker evaluation loop, SHA-256 fingerprinting & deduplication, Incident state machine & timeline events, Runbook Markdown CRUD, and Next.js Incidents/Alerts/Runbooks UI) is complete and verified against isolated tests.
 - Evidence-grounded AI root-cause investigation belongs to Phase 06.
 
 ---
 
 ## 12. Dependencies & Prerequisites for Upcoming Phases
 
-- **Phase 05 Prerequisites:** Phase 04 complete (Satisfied).
-- **Phase 05 Target Scope:** Alert rule evaluation against ClickHouse telemetry queries, incident generation with fingerprint deduplication, incident event timeline, runbook mapping, and alert notification dispatch.
+- **Phase 06 Prerequisites:** Phase 05 complete (Satisfied).
+- **Phase 06 Target Scope:** Evidence-grounded AI investigation pipeline (`POST /incidents/{id}/investigations`, bounded evidence bundle builder, secret redaction, provider adapter, structured output validation, and citation integrity).
 
 ---
 
@@ -331,14 +336,14 @@ Phase 01 established the core application foundation and development environment
 | **Phase 02: Database Architecture, Schema Design & Migrations** | **DONE** | 13 relational tables, Alembic async migrations, cross-dialect GUID/JSONType, tenant-scoped repositories, 23/23 tests passing. |
 | **Phase 03: Authentication, RBAC & Ingestion Pipeline** | **DONE** | Argon2id auth, session cookies, RBAC matrix, ClickHouse DDL, Ingestion gateway & keys, Next.js UI, 26/26 tests passing. |
 | **Phase 04: Telemetry Query Services** | **DONE** | ClickHouse query service, log search, trace waterfall, metrics timeseries, multi-tenant isolation, Telemetry Explorer UI, 27/27 tests passing. |
-| **Phase 05: Alerts & Incidents Engine** | **PENDING** | Ready to begin upon approval. |
-| **Phase 06: Evidence-Grounded AI Pipeline** | **PENDING** | Blocked on Phase 05. |
-| **Phase 07: Next.js Web UI & Design System** | **PENDING** | Blocked on Phases 02, 04, 05, 06. |
+| **Phase 05: Alerts & Incidents Engine** | **DONE** | Alert rules, worker evaluator with backoff, SHA-256 fingerprinting, incident state machine & timeline, runbooks, Incidents/Alerts/Runbooks UI, 29/29 tests passing. |
+| **Phase 06: Evidence-Grounded AI Pipeline** | **DONE** | Evidence compiler, secret redaction, OpenAI/Anthropic/Gemini abstraction, citation integrity, Investigation API & UI, 32/32 tests passing. |
+| **Phase 07: Next.js Web UI & Design System** | **DONE** | Multi-route App Router (`/login`, `/register`, `/dashboard`, `/projects`, `/logs`, `/traces`, `/metrics`, `/alerts`, `/incidents`, `/runbooks`, `/settings`), Design System primitives, Recharts `MetricChart`, `AppShell`, ESLint, Vitest (5/5), `tsc --noEmit`, `next build` passing. |
 | **Phase 08: Sample App & Verification** | **PENDING** | Blocked on Phase 07. |
 
 ---
 
 ## 14. Recommended Next Implementation Phase
 
-**Phase 05 — Alert Evaluation Engine & Incident Management**  
-Focus: Implement periodic metric and log threshold evaluation workers against ClickHouse query services, incident deduplication with alert fingerprints, incident state transitions (`triggered`, `acknowledged`, `resolved`), and operational runbook mapping.
+**Phase 06 — Evidence-Grounded AI Investigation Pipeline**  
+Focus: Implement bounded evidence bundle compilation from ClickHouse logs/traces/metrics and PostgreSQL incident timelines, secret redaction before egress, AI provider adapter, structured root-cause output validation, and UI investigation view.

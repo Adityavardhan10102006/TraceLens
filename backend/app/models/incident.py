@@ -57,14 +57,31 @@ class AlertRule(Base):
     window_seconds: Mapped[int] = mapped_column(
         Integer(), nullable=False, default=300
     )
+    evaluation_interval_seconds: Mapped[int] = mapped_column(
+        Integer(), nullable=False, default=60
+    )
+    service_name: Mapped[Optional[str]] = mapped_column(
+        String(255), nullable=True
+    )
+    aggregation: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="avg"
+    )
     severity: Mapped[str] = mapped_column(
         String(50), nullable=False, default="warning"
     )
     is_enabled: Mapped[bool] = mapped_column(
         Boolean(), nullable=False, default=True
     )
+    runbook_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        GUID(),
+        ForeignKey("runbooks.id", ondelete="SET NULL", use_alter=True, name="fk_alert_rules_runbook_id"),
+        nullable=True,
+    )
     last_evaluated_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+    last_error: Mapped[Optional[str]] = mapped_column(
+        Text(), nullable=True
     )
     current_state: Mapped[str] = mapped_column(
         String(50), nullable=False, default="ok"
@@ -117,8 +134,14 @@ class Incident(Base):
         nullable=True,
         index=True,
     )
+    runbook_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        GUID(),
+        ForeignKey("runbooks.id", ondelete="SET NULL", use_alter=True, name="fk_incidents_runbook_id"),
+        nullable=True,
+        index=True,
+    )
     alert_fingerprint: Mapped[Optional[str]] = mapped_column(
-        String(64), nullable=True, index=True
+        String(128), nullable=True, index=True
     )
     title: Mapped[str] = mapped_column(
         String(255), nullable=False
@@ -127,10 +150,10 @@ class Incident(Base):
         Text(), nullable=True
     )
     severity: Mapped[str] = mapped_column(
-        String(50), nullable=False, default="warning"
+        String(50), nullable=False, default="high"
     )
     status: Mapped[str] = mapped_column(
-        String(50), nullable=False, default="open"
+        String(50), nullable=False, default="triggered"
     )
     assignee_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         GUID(),
@@ -143,6 +166,9 @@ class Incident(Base):
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    acknowledged_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
@@ -260,6 +286,12 @@ class AIInvestigation(Base):
     )
     token_usage: Mapped[Optional[Dict[str, Any]]] = mapped_column(
         JSONType(), nullable=True
+    )
+    redaction_summary: Mapped[Optional[Dict[str, Any]]] = mapped_column(
+        JSONType(), nullable=True
+    )
+    retry_count: Mapped[int] = mapped_column(
+        Integer(), nullable=False, default=0
     )
     duration_ms: Mapped[Optional[int]] = mapped_column(
         Integer(), nullable=True
