@@ -12,8 +12,14 @@ def test_liveness_probe_healthz(client: TestClient):
     assert "X-Response-Time-Ms" in response.headers
 
 
-def test_readiness_probe_readyz(client: TestClient):
-    """Verify that /readyz returns component statuses."""
+def test_readiness_probe_readyz(client: TestClient, monkeypatch, test_settings):
+    """Verify that /readyz returns component statuses when PostgreSQL is reachable."""
+    async def _healthy_pg(_settings=None):
+        return {"status": "healthy", "message": "Connected", "latency_ms": 1.0}
+
+    monkeypatch.setattr("app.api.health.get_settings", lambda: test_settings)
+    monkeypatch.setattr("app.api.health.check_database_health", _healthy_pg)
+
     response = client.get("/readyz")
     assert response.status_code == 200
     body = response.json()

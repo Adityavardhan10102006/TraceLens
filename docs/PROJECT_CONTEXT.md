@@ -1,9 +1,9 @@
 # TraceLens — Persistent Project Context
 
 **Document Purpose:** Living operational and architectural reference for TraceLens, maintained across all engineering phases to guarantee continuity, trace design decisions, and track implementation progress against specifications.  
-**Current Phase:** Phase 07 Complete  
-**Last Updated:** 2026-12-09  
-**Version:** 1.7.0  
+**Current Phase:** Phase 10 Complete  
+**Last Updated:** 2026-12-10  
+**Version:** 2.0.0  
 
 ---
 
@@ -339,11 +339,13 @@ Phase 01 established the core application foundation and development environment
 | **Phase 05: Alerts & Incidents Engine** | **DONE** | Alert rules, worker evaluator with backoff, SHA-256 fingerprinting, incident state machine & timeline, runbooks, Incidents/Alerts/Runbooks UI, 29/29 tests passing. |
 | **Phase 06: Evidence-Grounded AI Pipeline** | **DONE** | Evidence compiler, secret redaction, OpenAI/Anthropic/Gemini abstraction, citation integrity, Investigation API & UI, 32/32 tests passing. |
 | **Phase 07: Next.js Web UI & Design System** | **DONE** | Multi-route App Router (`/login`, `/register`, `/dashboard`, `/projects`, `/logs`, `/traces`, `/metrics`, `/alerts`, `/incidents`, `/runbooks`, `/settings`), Design System primitives, Recharts `MetricChart`, `AppShell`, ESLint, Vitest (5/5), `tsc --noEmit`, `next build` passing. |
-| **Phase 08: Sample App & Verification** | **PENDING** | Blocked on Phase 07. |
+| **Phase 08: Sample App & Verification** | **DONE** | Multi-service `sample-app`, `docker-compose.yml` sample profile, `infrastructure/scripts/` PG/CH backup & restore, `docs/OPERATIONS.md`, E2E workflow test (`33/33` pytest passing), Vitest (`5/5`), ESLint (`0` errors), Playwright E2E specs (`2` tests listed). |
+| **Phase 09: Production Readiness & Security Hardening** | **DONE (Code & Unit/Integration Verified; Live Infra Blocked on Host)** | Real ClickHouse `JSONEachRow` writes & parameterized SQL queries (no silent fallback in production), `/readyz` real PG/CH/Redis probes (`503` in prod), ingestion payload limit (`413`), CSRF origin checks (`403`), sliding-window rate limiting (`429`), Redis RESP2 distributed worker locking (`tracelens:lock:alert_rule:{id}`), `39/39` pytest passing, frontend `typecheck`/`vitest`/`lint`/`next build` passing. Live Docker/PG/CH/Redis & Chromium E2E blocked on host without daemons/browsers. |
+| **Phase 10: Native OTLP Integration & Full-Stack Verification** | **DONE (OTLP & App Suite Verified; Live Infra Blocked on Host)** | Native OTLP JSON normalization (`backend/app/services/otlp.py`) supporting `resourceLogs`, `resourceSpans`, `resourceMetrics` (gauge, sum, histogram), gzip decompression, `/api/v1/ingest/v1/{traces,metrics,logs}` + `/otlp` backward compatibility; Collector `otlphttp/gateway` (`encoding: json`, `compression: gzip`, `health_check:13133`); OpenTelemetry SDK-instrumented `sample-app`; `42/42` pytest passing, frontend `typecheck`/`vitest`/`lint`/`next build` passing. Live Docker/PG/CH/Redis & Chromium E2E blocked on host. |
 
 ---
 
 ## 14. Recommended Next Implementation Phase
 
-**Phase 06 — Evidence-Grounded AI Investigation Pipeline**  
-Focus: Implement bounded evidence bundle compilation from ClickHouse logs/traces/metrics and PostgreSQL incident timelines, secret redaction before egress, AI provider adapter, structured root-cause output validation, and UI investigation view.
+**Operational Deployment & Live Infrastructure Verification (Target Environment)**  
+Run `docker compose up -d --build`, `alembic upgrade head`, backup/restore script verification, and `pnpm run test:e2e` on a host with Docker Engine, PostgreSQL 16, ClickHouse 24, Redis 7, and Playwright Chromium installed.

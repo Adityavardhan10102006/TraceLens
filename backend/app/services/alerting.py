@@ -15,7 +15,9 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.errors import ConflictError, DatabaseUnavailableError, ValidationError
+from app.core.locks import AsyncRedisClient, RedisUnavailableError
 from app.models.incident import AlertRule, Incident, IncidentEvent
 from app.repositories.incident import (
     AlertRuleRepository,
@@ -298,7 +300,10 @@ class AlertEvaluator:
         rule_repo = AlertRuleRepository(db)
         enabled_rules = await rule_repo.list_all_enabled()
 
+        settings = get_settings()
+        redis_client = AsyncRedisClient(settings.redis_url)
         results: List[AlertEvaluationResult] = []
+
         for rule in enabled_rules:
             if rule.last_evaluated_at is not None:
                 last_eval = rule.last_evaluated_at
@@ -307,8 +312,44 @@ class AlertEvaluator:
                 if (eval_time - last_eval).total_seconds() < rule.evaluation_interval_seconds:
                     continue
 
-            res = await cls.evaluate_rule(db, rule, now=eval_time)
-            results.append(res)
+            lock_key = f"tracelens:lock:alert_rule:{rule.id}"
+            lock_token: Optional[str] = None
+            try:
+                lock_token = await redis_client.acquire_lock(lock_key, ttl_ms=30_000)
+                if lock_token is None:
+                    logger.debug(
+                        "Skipping alert rule %s; distributed lock is held by another worker.",
+                        rule.id,
+                    )
+                    continue
+            except RedisUnavailableError as exc:
+                if settings.is_production:
+                    logger.error(
+                        "Redis unavailable during alert evaluation in production; "
+                        "skipping evaluation cycle to prevent duplicate incidents: %s",
+                        exc,
+                    )
+                    break
+                logger.warning(
+                    "Redis unavailable in %s environment (%s); evaluating rule %s without distributed lock.",
+                    settings.env,
+                    exc,
+                    rule.id,
+                )
+
+            try:
+                res = await cls.evaluate_rule(db, rule, now=eval_time)
+                results.append(res)
+            finally:
+                if lock_token is not None:
+                    try:
+                        await redis_client.release_lock(lock_key, lock_token)
+                    except RedisUnavailableError as exc:
+                        logger.warning(
+                            "Failed to release Redis lock %s after evaluation: %s",
+                            lock_key,
+                            exc,
+                        )
 
         await db.commit()
         return results

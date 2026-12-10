@@ -81,8 +81,18 @@ class TelemetryQueryService:
             except Exception:
                 offset = 0
 
-        # Query ClickHouse records
-        raw_records = telemetry_client.get_in_memory_records("telemetry_logs")
+        # Query ClickHouse via parameterized SQL first
+        ch_sql = (
+            "SELECT timestamp, workspace_id, project_id, service_id, service_name, "
+            "severity_text, severity_number, body, trace_id, span_id, attributes "
+            "FROM tracelens.telemetry_logs "
+            "WHERE workspace_id = {workspace_id:UUID} AND project_id = {project_id:UUID} "
+            "ORDER BY timestamp DESC LIMIT 1000"
+        )
+        ch_rows = await telemetry_client.query_json(
+            ch_sql, {"workspace_id": str(workspace_id), "project_id": str(project_id)}
+        )
+        raw_records = ch_rows if ch_rows is not None else telemetry_client.get_in_memory_records("telemetry_logs")
         filtered = []
 
         ws_str = str(workspace_id)
@@ -181,7 +191,17 @@ class TelemetryQueryService:
             except Exception:
                 offset = 0
 
-        raw_spans = telemetry_client.get_in_memory_records("telemetry_spans")
+        ch_sql = (
+            "SELECT timestamp, workspace_id, project_id, service_id, service_name, "
+            "trace_id, span_id, parent_span_id, span_name, duration_ns, status_code, attributes "
+            "FROM tracelens.telemetry_spans "
+            "WHERE workspace_id = {workspace_id:UUID} AND project_id = {project_id:UUID} "
+            "ORDER BY timestamp DESC LIMIT 2000"
+        )
+        ch_rows = await telemetry_client.query_json(
+            ch_sql, {"workspace_id": str(workspace_id), "project_id": str(project_id)}
+        )
+        raw_spans = ch_rows if ch_rows is not None else telemetry_client.get_in_memory_records("telemetry_spans")
         ws_str = str(workspace_id)
         proj_str = str(project_id)
 
@@ -274,7 +294,17 @@ class TelemetryQueryService:
         trace_id: str,
     ) -> Optional[TraceDetailResponse]:
         """Fetch complete span waterfall hierarchy and correlated logs for a single trace."""
-        raw_spans = telemetry_client.get_in_memory_records("telemetry_spans")
+        ch_sql = (
+            "SELECT timestamp, workspace_id, project_id, service_id, service_name, "
+            "trace_id, span_id, parent_span_id, span_name, duration_ns, status_code, attributes "
+            "FROM tracelens.telemetry_spans "
+            "WHERE workspace_id = {workspace_id:UUID} AND project_id = {project_id:UUID} "
+            "ORDER BY timestamp DESC LIMIT 2000"
+        )
+        ch_rows = await telemetry_client.query_json(
+            ch_sql, {"workspace_id": str(workspace_id), "project_id": str(project_id)}
+        )
+        raw_spans = ch_rows if ch_rows is not None else telemetry_client.get_in_memory_records("telemetry_spans")
         ws_str = str(workspace_id)
         proj_str = str(project_id)
 
@@ -367,7 +397,18 @@ class TelemetryQueryService:
         start_dt = parse_iso_or_none(start_time)
         end_dt = parse_iso_or_none(end_time)
 
-        raw_metrics = telemetry_client.get_in_memory_records("telemetry_metrics")
+        ch_metric_sql = (
+            "SELECT timestamp, workspace_id, project_id, service_id, service_name, "
+            "metric_name, metric_type, unit, value, attributes "
+            "FROM tracelens.telemetry_metrics "
+            "WHERE workspace_id = {workspace_id:UUID} AND project_id = {project_id:UUID} "
+            "AND metric_name = {metric_name:String} ORDER BY timestamp ASC LIMIT 2000"
+        )
+        ch_metrics = await telemetry_client.query_json(
+            ch_metric_sql,
+            {"workspace_id": str(workspace_id), "project_id": str(project_id), "metric_name": metric_name},
+        )
+        raw_metrics = ch_metrics if ch_metrics is not None else telemetry_client.get_in_memory_records("telemetry_metrics")
         ws_str = str(workspace_id)
         proj_str = str(project_id)
 

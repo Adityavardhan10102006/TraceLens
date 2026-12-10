@@ -81,6 +81,18 @@ class ValidationError(AppException):
         )
 
 
+class PayloadTooLargeError(AppException):
+    """Raised when a request payload exceeds configured size limits."""
+
+    def __init__(self, message: str = "Payload exceeds maximum allowed size.", details: Optional[Any] = None) -> None:
+        super().__init__(
+            message=message,
+            code="PAYLOAD_TOO_LARGE",
+            status_code=413,
+            details=details,
+        )
+
+
 class AuthenticationError(AppException):
     """Raised when authentication credentials are missing, invalid, or expired."""
 

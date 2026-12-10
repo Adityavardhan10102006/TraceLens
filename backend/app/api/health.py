@@ -9,7 +9,10 @@ from typing import Dict
 
 from fastapi import APIRouter, Response, status
 
+from app.core.clickhouse import telemetry_client
 from app.core.config import get_settings
+from app.core.database import check_database_health
+from app.core.locks import check_redis_health
 from app.schemas.common import ComponentHealth, HealthResponse, SuccessResponse
 
 router = APIRouter(tags=["Health & Diagnostics"])
@@ -32,27 +35,37 @@ async def liveness_probe() -> Dict[str, str]:
     description="Evaluates operational readiness of application components.",
 )
 async def readiness_probe(response: Response) -> HealthResponse:
-    """Readiness probe checking application initialization status."""
+    """Readiness probe executing real connectivity checks for PostgreSQL, ClickHouse, and Redis."""
     settings = get_settings()
 
-    # In Phase 01 foundation: verify configuration is loaded and valid
+    pg_health = await check_database_health(settings)
+    ch_ok, ch_latency_ms, ch_msg = await telemetry_client.ping()
+    redis_ok, redis_latency_ms, redis_msg = await check_redis_health(settings)
+
+    # In production, all backing stores are mandatory. In dev/test, ClickHouse and Redis
+    # may be absent when running isolated unit tests without Docker; report them as degraded
+    # rather than falsely claiming healthy.
+    non_pg_failure_status = "unhealthy" if settings.is_production else "degraded"
+
     components: Dict[str, ComponentHealth] = {
         "configuration": ComponentHealth(status="healthy", message="Validated"),
         "postgres": ComponentHealth(
-            status="healthy",
-            message=f"Configured for host '{settings.postgres_host}'",
+            status=pg_health["status"],
+            message=pg_health["message"],
+            latency_ms=pg_health.get("latency_ms"),
         ),
         "clickhouse": ComponentHealth(
-            status="healthy",
-            message=f"Configured for host '{settings.clickhouse_host}'",
+            status="healthy" if ch_ok else non_pg_failure_status,
+            message=ch_msg,
+            latency_ms=ch_latency_ms if ch_ok else None,
         ),
         "redis": ComponentHealth(
-            status="healthy",
-            message="Configured",
+            status="healthy" if redis_ok else non_pg_failure_status,
+            message=redis_msg,
+            latency_ms=redis_latency_ms if redis_ok else None,
         ),
     }
 
-    # Evaluate overall status
     is_ready = all(comp.status != "unhealthy" for comp in components.values())
     if not is_ready:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE

@@ -16,7 +16,7 @@ TraceLens uses a modular-monolith architecture designed for both native local de
 - **Transactional Persistence:** PostgreSQL 16 (users, workspaces, projects, rules, incidents, audit logs).
 - **Analytical Telemetry Store:** ClickHouse 24 LTS (high-volume partitioned logs, spans, metrics).
 - **Queue & Ephemeral Cache:** Redis 7 (task broker and session cache).
-- **Telemetry Pipeline (`collector/`):** OpenTelemetry Collector Contrib receiving OTLP gRPC/HTTP payloads.
+- **Telemetry Pipeline (`collector/`):** OpenTelemetry Collector Contrib receiving OTLP gRPC/HTTP payloads and exporting standard OTLP JSON (`gzip`) to `/api/v1/ingest/v1/{traces,metrics,logs}` (with `/api/v1/ingest/otlp` also supporting normalized JSON).
 
 ---
 

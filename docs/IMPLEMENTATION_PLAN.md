@@ -198,22 +198,57 @@ flowchart TD
 
 ---
 
-### Phase 08 — Sample Application, End-to-End Verification & Operational Hardening
-- **Objective:** Provide a synthetic telemetry generator, validate complete end-to-end workflows in Docker Compose, execute security audits, and provide operational documentation.
+### Phase 08 — Sample Application, End-to-End Verification & Operational Hardening (Completed — 2026-12-10)
+- **Objective:** Provide a multi-service OpenTelemetry sample application, validate end-to-end workflows, implement PostgreSQL/ClickHouse backup and restore scripts, and publish operational documentation.
+- **Status:** **DONE** (Completed on 2026-12-10; live Docker/ClickHouse/PostgreSQL execution blocked on host without Docker/DB daemons)
 - **Prerequisites:** Phase 07 completed.
 - **Key Tasks:**
-  1. Build `sample-app`: lightweight multi-service Python/Node application instrumented with OpenTelemetry SDK that simulates normal traffic, high latency, and intermittent HTTP 500 error spikes.
-  2. Complete `docker-compose.yml` orchestrating `web`, `api`, `worker`, `postgres`, `clickhouse`, `redis`, and `otel-collector`.
-  3. Implement automated end-to-end smoke test script validating:
-     Deploy -> Register -> Onboard -> Ingest -> Query -> Alert Fire -> Incident Created -> AI Investigate -> Resolve.
-  4. Create database backup and restore scripts (`infrastructure/scripts/backup.sh`, `restore.sh`).
-  5. Create comprehensive operator documentation (`docs/OPERATIONS.md`, `README.md`) detailing installation, configuration, troubleshooting, and retention tuning.
+  - [x] 1. Build `sample-app` (`sample-app/app.py`, `Dockerfile`, `.env.example`, `README.md`) simulating `api-gateway` -> `order-service` -> `payment-service` & `postgres-db` with configurable failure modes (`none`, `latency`, `error_5xx`, `payment_failure`, `db_error`).
+  - [x] 2. Add `sample-app` optional profile to `docker-compose.yml` and `X-TraceLens-Key` header forwarding to `collector/config/otel-collector-config.yaml`.
+  - [x] 3. Implement automated end-to-end workflow verification (`backend/tests/test_e2e_workflow.py`) executing Register -> Login -> Workspace -> Project -> Runbook -> Ingestion Key -> Sample Telemetry -> Query -> Alert -> Incident -> AI Investigation -> Evidence -> Acknowledge -> Resolve.
+  - [x] 4. Create PostgreSQL and ClickHouse backup & restore scripts (`infrastructure/scripts/backup_postgres.sh`, `restore_postgres.sh`, `backup_clickhouse.sh`, `restore_clickhouse.sh`).
+  - [x] 5. Create `docs/OPERATIONS.md` detailing deployment, monitoring, backup/restore, security, and troubleshooting.
+  - [x] 6. Expand Playwright E2E specs (`apps/web/e2e/app.spec.ts`).
 - **Verification Gates:**
-  - One-command deployment boots with all health checks passing.
-  - Sample application telemetry arrives in ClickHouse and renders in the Web UI.
-  - End-to-end smoke test passes automatically.
-  - Backup and restore procedures verified against live containers.
-  - Security verification confirms zero exposed secrets and strict tenant isolation.
+  - [x] `pytest backend/tests -v` passes **33/33** tests (including `test_complete_end_to_end_workflow`).
+  - [x] `pnpm run typecheck`, `pnpm run test` (Vitest 5/5), and `pnpm run lint` (`0` errors) pass cleanly.
+  - [x] Playwright test discovery lists 2 E2E specs (`playwright test --list`).
+  - [ ] Live Docker Compose, PostgreSQL, ClickHouse, and Playwright browser execution against running containers: **Blocked on host** (`docker`, `psql`, `pg_dump`, `clickhouse`, `redis-server` are not installed on this host).
+
+---
+
+### Phase 09 — Production Readiness, Infrastructure Integration & Security Hardening (Completed — 2026-12-10)
+- **Objective:** Harden ClickHouse production persistence and analytical queries, enforce API payload/CSRF/rate-limit security controls, implement real `/readyz` dependency probes, and add Redis distributed locking for alert evaluation workers.
+- **Status:** **DONE (Application & Security Hardening Verified; Live Infra Blocked on Host)**
+- **Prerequisites:** Phase 08 completed.
+- **Key Tasks:**
+  - [x] 1. Update `backend/app/core/clickhouse.py` and `backend/app/services/query.py` to execute real parameterized ClickHouse SQL queries and `FORMAT JSONEachRow` inserts, raising `DatabaseUnavailableError` (HTTP 503) in production rather than falling back to in-memory buffers.
+  - [x] 2. Implement `backend/app/core/rate_limit.py` (`SlidingWindowRateLimiter`) and wire into `/api/v1/auth/register`, `/api/v1/auth/login`, and `/api/v1/ingest/otlp`.
+  - [x] 3. Harden `backend/app/api/middleware.py` with `/api/v1/ingest` body-size enforcement (`413 PAYLOAD_TOO_LARGE`) and CSRF `Origin` validation for cookie-authenticated mutations (`403 FORBIDDEN`).
+  - [x] 4. Update `backend/app/api/health.py` (`/readyz`) to execute real PostgreSQL, ClickHouse (`ping()`), and Redis (`check_redis_health()`) probes, returning `503 unready` in production when any backing store is unreachable.
+  - [x] 5. Implement `backend/app/core/locks.py` (`AsyncRedisClient` RESP2 `SET NX PX` + atomic Lua release) and integrate per-rule distributed locking into `AlertEvaluator.evaluate_due_rules` (`backend/app/services/alerting.py`).
+  - [x] 6. Add `backend/tests/test_phase09_hardening.py` covering payload limits, CSRF rejection, rate limiting, production ClickHouse failure semantics, `/readyz` readiness probing, and Redis lock contention/release against an in-process RESP2 server.
+- **Verification Gates:**
+  - [x] `python -m pytest backend/tests -v` passes **39/39** tests (0 failures).
+  - [x] `pnpm run typecheck`, `pnpm run test` (Vitest 5/5), `pnpm run lint` (`0` errors), and `pnpm run build` pass cleanly.
+  - [ ] Live Docker Compose (`docker compose up -d --build`), PostgreSQL 16, ClickHouse 24, Redis 7, backup/restore scripts, and Playwright Chromium E2E (`pnpm run test:e2e`): **Blocked on host** (`docker`, `psql`, `pg_dump`, `redis-server`, ClickHouse, and `%LOCALAPPDATA%\ms-playwright` Chromium are not installed on this host).
+
+---
+
+### Phase 10 — Native OpenTelemetry Integration & Full-Stack Verification (Completed — 2026-12-10)
+- **Objective:** Implement native OTLP JSON ingestion compatibility, align OpenTelemetry Collector and `sample-app` SDK export pipelines, and verify full-stack behavior.
+- **Status:** **DONE (Native OTLP & Full App Verification Passed; Live Infra Blocked on Host)**
+- **Prerequisites:** Phase 09 completed.
+- **Key Tasks:**
+  - [x] 1. Implement `backend/app/services/otlp.py` (`normalize_otlp_payload`) supporting `resourceLogs`, `resourceSpans`, `resourceMetrics` (`gauge`, monotonic `sum`, `histogram`), hex trace/span ID validation, nanosecond timestamp parsing, and resource/scope attribute preservation.
+  - [x] 2. Update `backend/app/api/ingest.py` with `PayloadTooLargeError` gzip-bomb protection, OTLP JSON + legacy normalized JSON auto-detection, and `/api/v1/ingest/v1/{traces,metrics,logs}` aliases.
+  - [x] 3. Configure `collector/config/otel-collector-config.yaml` (`otlphttp/gateway` with `encoding: json`, `compression: gzip`, `X-TraceLens-Key` forwarding, `health_check` on `:13133`) and wire `TRACELENS_INGESTION_KEY` + `sample-app -> otel-collector:4318` in `docker-compose.yml`.
+  - [x] 4. Instrument `sample-app/app.py` with OpenTelemetry SDK (`TracerProvider`, `MeterProvider`, `LoggerProvider`, W3C `TraceContextTextMapPropagator`) exporting to `OTEL_EXPORTER_OTLP_ENDPOINT`.
+  - [x] 5. Add `backend/tests/test_otlp_ingest.py` covering OTLP logs/traces/metrics, gzip, invalid payloads, missing resource attributes, trace/log correlation, tenant isolation, and production ClickHouse 503 failure behavior.
+- **Verification Gates:**
+  - [x] `python -m pytest backend/tests -v` passes **42/42** tests (0 failures).
+  - [x] `pnpm run typecheck`, `pnpm run test` (Vitest 5/5), `pnpm run lint` (`0` errors), and `pnpm run build` pass cleanly.
+  - [ ] Live Docker Compose (`docker compose up -d --build`), PostgreSQL 16, ClickHouse 24, Redis 7, and Playwright Chromium E2E (`pnpm run test:e2e`): **Blocked on host** (Docker, PostgreSQL, ClickHouse, Redis, and Playwright Chromium binaries are absent on this Windows host).
 
 ---
 

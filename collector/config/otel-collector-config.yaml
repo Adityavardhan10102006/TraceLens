@@ -25,9 +25,13 @@ processors:
     send_batch_max_size: 2048
 
 exporters:
-  # Forward to the authenticated FastAPI ingestion gateway
+  # Forward standard OTLP JSON to the authenticated FastAPI ingestion gateway
   otlphttp/gateway:
-    endpoint: http://api:8000/api/v1/ingest/otlp
+    endpoint: http://api:8000/api/v1/ingest
+    encoding: json
+    compression: gzip
+    headers:
+      X-TraceLens-Key: "${TRACELENS_INGESTION_KEY}"
     timeout: 10s
     retry_on_failure:
       enabled: true
@@ -39,7 +43,12 @@ exporters:
   debug:
     verbosity: basic
 
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
 service:
+  extensions: [health_check]
   telemetry:
     logs:
       level: info

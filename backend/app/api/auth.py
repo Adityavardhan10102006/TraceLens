@@ -20,6 +20,7 @@ from app.api.deps import SESSION_COOKIE_NAME, get_current_session, get_current_u
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AuthenticationError, ConflictError
+from app.core.rate_limit import auth_rate_limiter, get_client_ip
 from app.core.security import generate_session_token, hash_password, verify_password
 from app.models.user import Session, User
 from app.repositories.user import SessionRepository, UserRepository
@@ -41,6 +42,7 @@ async def register(
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Register a new user with Argon2id password hashing and auto-login with session cookie."""
+    auth_rate_limiter.check(f"register:{get_client_ip(request)}")
     user_repo = UserRepository(db)
     existing_user = await user_repo.get_by_email(payload.email)
     if existing_user:
@@ -102,6 +104,7 @@ async def login(
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Verify credentials and set secure HttpOnly session cookie."""
+    auth_rate_limiter.check(f"login:{get_client_ip(request)}")
     user_repo = UserRepository(db)
     user = await user_repo.get_by_email(payload.email)
 

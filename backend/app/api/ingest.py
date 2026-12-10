@@ -8,19 +8,25 @@ and workspace boundaries, and inserts records into ClickHouse.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import gzip
+import json
 from typing import Any, Dict, List, Optional
 import uuid
 
 from fastapi import APIRouter, Depends, Header, Request, status
+from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clickhouse import telemetry_client
+from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.errors import AuthenticationError, ValidationError
+from app.core.errors import AuthenticationError, PayloadTooLargeError, ValidationError
+from app.core.rate_limit import get_client_ip, ingestion_rate_limiter
 from app.core.security import hash_token
 from app.models.workspace import IngestionKey
 from app.schemas.telemetry import TelemetryIngestPayload
+from app.services.otlp import is_otlp_json_payload, normalize_otlp_payload
 
 router = APIRouter(prefix="/ingest", tags=["Telemetry Ingestion"])
 
@@ -58,18 +64,49 @@ async def authenticate_ingestion_key(
     return key
 
 
-@router.post(
-    "/otlp",
-    response_model=Dict[str, Any],
-    status_code=status.HTTP_202_ACCEPTED,
-    summary="Ingest telemetry batch (logs, spans, metrics)",
-)
-async def ingest_telemetry(
-    payload: TelemetryIngestPayload,
+async def _parse_ingest_payload(request: Request) -> TelemetryIngestPayload:
+    """Decode (including optional gzip) and normalize OTLP JSON or legacy TraceLens JSON."""
+    settings = get_settings()
+    raw_bytes = await request.body()
+    content_encoding = request.headers.get("Content-Encoding", "").lower().strip()
+
+    if content_encoding == "gzip":
+        try:
+            raw_bytes = gzip.decompress(raw_bytes)
+        except OSError as exc:
+            raise ValidationError("Invalid gzip-compressed ingestion payload.") from exc
+        if len(raw_bytes) > settings.ingestion_max_body_bytes:
+            raise PayloadTooLargeError(
+                f"Decompressed ingestion payload exceeds maximum allowed size of "
+                f"{settings.ingestion_max_body_bytes} bytes."
+            )
+    elif content_encoding and content_encoding != "identity":
+        raise ValidationError(f"Unsupported Content-Encoding '{content_encoding}'.")
+
+    if not raw_bytes:
+        raise ValidationError("Empty telemetry ingestion payload.")
+
+    try:
+        raw_json = json.loads(raw_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValidationError("Malformed JSON in telemetry ingestion payload.") from exc
+
+    if is_otlp_json_payload(raw_json):
+        return normalize_otlp_payload(raw_json)
+
+    try:
+        return TelemetryIngestPayload.model_validate(raw_json)
+    except PydanticValidationError as exc:
+        raise ValidationError(f"Invalid telemetry payload: {exc.errors()[0].get('msg', 'validation failed')}") from exc
+
+
+async def _process_ingestion(
     request: Request,
-    key: IngestionKey = Depends(authenticate_ingestion_key),
+    key: IngestionKey,
 ) -> Dict[str, Any]:
-    """Ingest structured logs, trace spans, and metric points attributed to the authenticated project."""
+    """Validate, normalize, and persist telemetry batch for the authenticated project."""
+    ingestion_rate_limiter.check(f"{key.project_id}:{get_client_ip(request)}")
+    payload = await _parse_ingest_payload(request)
     now = datetime.now(timezone.utc)
     ws_id = key.workspace_id
     proj_id = key.project_id
@@ -82,7 +119,7 @@ async def ingest_telemetry(
             "ingested_at": now,
             "workspace_id": str(ws_id),
             "project_id": str(proj_id),
-            "service_id": str(uuid.uuid4()),  # Resolved or generated
+            "service_id": str(uuid.uuid4()),
             "service_name": log.service_name or "default-service",
             "severity_text": log.severity_text.upper(),
             "severity_number": log.severity_number,
@@ -142,3 +179,56 @@ async def ingest_telemetry(
         },
         "meta": {"request_id": getattr(request.state, "request_id", None)},
     }
+
+
+@router.post(
+    "/otlp",
+    response_model=Dict[str, Any],
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Ingest telemetry batch (OTLP JSON or normalized TraceLens JSON)",
+)
+async def ingest_telemetry(
+    request: Request,
+    key: IngestionKey = Depends(authenticate_ingestion_key),
+) -> Dict[str, Any]:
+    """Ingest structured logs, trace spans, and metric points attributed to the authenticated project."""
+    return await _process_ingestion(request, key)
+
+
+@router.post(
+    "/v1/traces",
+    response_model=Dict[str, Any],
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Standard OTLP/HTTP traces endpoint",
+)
+async def ingest_otlp_traces(
+    request: Request,
+    key: IngestionKey = Depends(authenticate_ingestion_key),
+) -> Dict[str, Any]:
+    return await _process_ingestion(request, key)
+
+
+@router.post(
+    "/v1/metrics",
+    response_model=Dict[str, Any],
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Standard OTLP/HTTP metrics endpoint",
+)
+async def ingest_otlp_metrics(
+    request: Request,
+    key: IngestionKey = Depends(authenticate_ingestion_key),
+) -> Dict[str, Any]:
+    return await _process_ingestion(request, key)
+
+
+@router.post(
+    "/v1/logs",
+    response_model=Dict[str, Any],
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Standard OTLP/HTTP logs endpoint",
+)
+async def ingest_otlp_logs(
+    request: Request,
+    key: IngestionKey = Depends(authenticate_ingestion_key),
+) -> Dict[str, Any]:
+    return await _process_ingestion(request, key)
