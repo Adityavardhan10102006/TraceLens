@@ -18,7 +18,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     networks:
       - tracelens_network
     healthcheck:
@@ -38,12 +38,13 @@ services:
     environment:
       CLICKHOUSE_DB: ${CLICKHOUSE_DB:-tracelens}
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
     volumes:
       - clickhouse_data:/var/lib/clickhouse
     ports:
-      - "${CLICKHOUSE_PORT:-8123}:8123" # HTTP interface
-      - "${CLICKHOUSE_NATIVE_PORT:-9000}:9000" # Native TCP client
+      - "127.0.0.1:${CLICKHOUSE_PORT:-8123}:8123" # HTTP interface
+      - "127.0.0.1:${CLICKHOUSE_NATIVE_PORT:-9000}:9000" # Native TCP client
     networks:
       - tracelens_network
     healthcheck:
@@ -64,7 +65,7 @@ services:
     volumes:
       - redis_data:/data
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     networks:
       - tracelens_network
     healthcheck:
@@ -110,11 +111,18 @@ services:
       TRACELENS_ENV: ${TRACELENS_ENV:-development}
       TRACELENS_DEBUG: ${TRACELENS_DEBUG:-false}
       TRACELENS_SECRET_KEY: ${TRACELENS_SECRET_KEY:-dev-insecure-secret-key-change-in-production-min32chars}
+      TRACELENS_CORS_ORIGINS: ${TRACELENS_CORS_ORIGINS:-["http://localhost:3000"]}
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-tracelens}:${POSTGRES_PASSWORD:-tracelens_dev_password}@postgres:5432/${POSTGRES_DB:-tracelens}
       CLICKHOUSE_HOST: clickhouse
       CLICKHOUSE_PORT: 8123
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-tracelens}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
       REDIS_URL: redis://redis:6379/0
       TRACELENS_AI_ENABLED: ${TRACELENS_AI_ENABLED:-false}
+      TRACELENS_AI_PROVIDER: ${TRACELENS_AI_PROVIDER:-openai}
+      TRACELENS_AI_API_KEY: ${TRACELENS_AI_API_KEY:-}
+      TRACELENS_AI_MODEL: ${TRACELENS_AI_MODEL:-gpt-4o-mini}
     ports:
       - "${TRACELENS_API_PORT:-8000}:8000"
     networks:
@@ -148,8 +156,14 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-tracelens}:${POSTGRES_PASSWORD:-tracelens_dev_password}@postgres:5432/${POSTGRES_DB:-tracelens}
       CLICKHOUSE_HOST: clickhouse
       CLICKHOUSE_PORT: 8123
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-tracelens}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
       REDIS_URL: redis://redis:6379/0
       TRACELENS_AI_ENABLED: ${TRACELENS_AI_ENABLED:-false}
+      TRACELENS_AI_PROVIDER: ${TRACELENS_AI_PROVIDER:-openai}
+      TRACELENS_AI_API_KEY: ${TRACELENS_AI_API_KEY:-}
+      TRACELENS_AI_MODEL: ${TRACELENS_AI_MODEL:-gpt-4o-mini}
     networks:
       - tracelens_network
     depends_on:

@@ -40,8 +40,10 @@ COPY --from=builder /install /usr/local
 RUN groupadd -g 10001 tracelens && \
     useradd -u 10001 -g tracelens -s /bin/bash -m tracelens
 
-# Copy application source
+# Copy application source and database migrations
 COPY --chown=tracelens:tracelens app/ ./app
+COPY --chown=tracelens:tracelens alembic.ini ./alembic.ini
+COPY --chown=tracelens:tracelens migrations/ ./migrations
 
 USER tracelens
 

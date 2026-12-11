@@ -44,9 +44,11 @@ TraceLens/
 ├── collector/
 │   └── config/                # OpenTelemetry Collector pipeline configuration
 ├── docs/
-│   ├── PROJECT_AUDIT.md       # Initial baseline audit and gap analysis
-│   ├── PROJECT_CONTEXT.md     # Persistent living project reference
-│   └── IMPLEMENTATION_PLAN.md # 8-phase execution roadmap
+│   ├── PROJECT_AUDIT.md         # Initial baseline audit and gap analysis
+│   ├── PROJECT_CONTEXT.md       # Persistent living project reference
+│   ├── OPERATIONS.md            # Operational runbook & backup procedures
+│   ├── PRODUCTION_DEPLOYMENT.md # Production deployment & release guide
+│   └── IMPLEMENTATION_PLAN.md   # Implementation roadmap & phase gates
 ├── infrastructure/
 │   ├── docker/                # Deployment configurations
 │   └── scripts/               # Backup and restore utilities
@@ -63,7 +65,9 @@ TraceLens/
 
 ---
 
-## 3. Docker-Free Local Development Setup
+## 3. Docker-Free Native Runtime & CLI Setup
+
+TraceLens runs natively using Node.js (`pnpm tracelens`), Python/FastAPI, and Next.js without requiring Docker. Use `pnpm tracelens doctor` to inspect native prerequisites, `pnpm tracelens migrate` to run Alembic/ClickHouse initialization, and `pnpm tracelens dev` (or `start`) to launch the API, Web UI, and background worker together.
 
 TraceLens supports a complete native local development workflow using Node.js and Python without requiring Docker.
 

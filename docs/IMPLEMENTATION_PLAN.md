@@ -235,20 +235,68 @@ flowchart TD
 
 ---
 
-### Phase 10 — Native OpenTelemetry Integration & Full-Stack Verification (Completed — 2026-12-10)
-- **Objective:** Implement native OTLP JSON ingestion compatibility, align OpenTelemetry Collector and `sample-app` SDK export pipelines, and verify full-stack behavior.
-- **Status:** **DONE (Native OTLP & Full App Verification Passed; Live Infra Blocked on Host)**
+### Phase 10 — Native OpenTelemetry, Production Deployment & Live Infrastructure Verification (In Progress — Live Infra Blocked on Host)
+- **Objective:** Implement native OTLP JSON ingestion, harden Docker/Compose deployment, and validate live PostgreSQL, ClickHouse, Redis, Collector, AI provider, backup/restore, and Playwright E2E workflows.
+- **Status:** **PARTIAL / BLOCKED ON HOST INFRASTRUCTURE** (Code, OTLP pipeline, Compose/Dockerfile hardening, `docs/PRODUCTION_DEPLOYMENT.md`, and unit/integration suites complete; live infrastructure gates blocked on host without Docker/DB/Chromium/AI credentials)
 - **Prerequisites:** Phase 09 completed.
 - **Key Tasks:**
   - [x] 1. Implement `backend/app/services/otlp.py` (`normalize_otlp_payload`) supporting `resourceLogs`, `resourceSpans`, `resourceMetrics` (`gauge`, monotonic `sum`, `histogram`), hex trace/span ID validation, nanosecond timestamp parsing, and resource/scope attribute preservation.
   - [x] 2. Update `backend/app/api/ingest.py` with `PayloadTooLargeError` gzip-bomb protection, OTLP JSON + legacy normalized JSON auto-detection, and `/api/v1/ingest/v1/{traces,metrics,logs}` aliases.
   - [x] 3. Configure `collector/config/otel-collector-config.yaml` (`otlphttp/gateway` with `encoding: json`, `compression: gzip`, `X-TraceLens-Key` forwarding, `health_check` on `:13133`) and wire `TRACELENS_INGESTION_KEY` + `sample-app -> otel-collector:4318` in `docker-compose.yml`.
   - [x] 4. Instrument `sample-app/app.py` with OpenTelemetry SDK (`TracerProvider`, `MeterProvider`, `LoggerProvider`, W3C `TraceContextTextMapPropagator`) exporting to `OTEL_EXPORTER_OTLP_ENDPOINT`.
-  - [x] 5. Add `backend/tests/test_otlp_ingest.py` covering OTLP logs/traces/metrics, gzip, invalid payloads, missing resource attributes, trace/log correlation, tenant isolation, and production ClickHouse 503 failure behavior.
+  - [x] 5. Harden `backend/Dockerfile` (`alembic.ini` + `migrations/` bundled), bind `docker-compose.yml` internal DB/Redis ports to `127.0.0.1`, propagate AI/CORS/ClickHouse env vars, and publish `docs/PRODUCTION_DEPLOYMENT.md`.
+  - [x] 6. Add `backend/tests/test_otlp_ingest.py` covering OTLP logs/traces/metrics, gzip, invalid payloads, missing resource attributes, trace/log correlation, tenant isolation, and production ClickHouse 503 failure behavior.
 - **Verification Gates:**
   - [x] `python -m pytest backend/tests -v` passes **42/42** tests (0 failures).
   - [x] `pnpm run typecheck`, `pnpm run test` (Vitest 5/5), `pnpm run lint` (`0` errors), and `pnpm run build` pass cleanly.
-  - [ ] Live Docker Compose (`docker compose up -d --build`), PostgreSQL 16, ClickHouse 24, Redis 7, and Playwright Chromium E2E (`pnpm run test:e2e`): **Blocked on host** (Docker, PostgreSQL, ClickHouse, Redis, and Playwright Chromium binaries are absent on this Windows host).
+  - [ ] Live Docker Compose (`docker compose up -d --build`), PostgreSQL 16, ClickHouse 24, Redis 7, backup/restore drills, real AI provider verification, and Playwright Chromium E2E (`pnpm run test:e2e`): **BLOCKED on host** (`docker`, `psql`, `pg_dump`, `redis-server`, ClickHouse, `%LOCALAPPDATA%\ms-playwright` Chromium, and `TRACELENS_AI_API_KEY` are absent on this host).
+
+---
+
+### Phase 11 — Docker-Free Native Runtime & Infrastructure Integration (Completed — 2026-12-11)
+- **Objective:** Eliminate Docker as an operational requirement and provide a unified Node.js operational CLI (`pnpm tracelens <cmd>`) for native development, production startup, health diagnostics, migrations, background workers, and backups.
+- **Status:** **DONE (CLI, Env Validation & Test Suites Verified; Live External DB Daemons Blocked on Host)**
+- **Key Tasks:**
+  - [x] 1. Add `pnpm-workspace.yaml` and update root `package.json` with `pnpm tracelens <cmd>` operational scripts.
+  - [x] 2. Implement `scripts/env.js` (`.env` loader, endpoint resolver, production config validator, and log secret redactor).
+  - [x] 3. Implement `scripts/tracelens.js` (`dev`, `start`, `stop`, `status`, `doctor`, `migrate`, `worker`, `backup`, `restore`) with PID tracking, port-conflict detection, signal forwarding, and zero shell injection.
+  - [x] 4. Add `scripts/tracelens.test.js` (`node --test`) verifying env parsing, production validation, secret masking, port checks, Redis RESP2 `PING`, and structured `doctor` output.
+- **Verification Gates:**
+  - [x] `node --test scripts/tracelens.test.js`: **6/6** tests passing.
+  - [x] `node scripts/tracelens.js doctor`: Accurately reports `6 PASS, 5 FAIL, 3 NOT CONFIGURED` on this host without faking unavailable services.
+  - [x] `python -m pytest backend/tests -v`: **42/42** tests passing.
+  - [x] `pnpm run typecheck`, `pnpm run test`, `pnpm run lint`, `pnpm run build`: All passing.
+
+---
+
+### Phase 12 — Native Windows Runtime, Service Provisioning & Live E2E Verification (Partial — Live Infra Blocked on Host)
+- **Objective:** Add Windows-native infrastructure discovery/provisioning (`setup`, `infra install|start|stop|status`), production-readiness tests, and Windows setup documentation, and verify against live services where available.
+- **Status:** **PARTIAL / BLOCKED ON HOST INFRASTRUCTURE** (Provisioning CLI, automated readiness tests, and Windows guide complete; live PostgreSQL/ClickHouse/Redis/Collector/AI/Playwright E2E blocked on host without installed daemons/credentials)
+- **Key Tasks:**
+  - [x] 1. Implement `scripts/infra.js` (`detectInfrastructure`, `runSetup`, `printInfraInstallGuidance`, `startLocalInfra`, `stopLocalInfra`, `cleanupStaleInfraPids`) and wire `setup` & `infra` subcommands into `scripts/tracelens.js` and `package.json`.
+  - [x] 2. Add `backend/tests/test_phase12_readiness.py` verifying production Redis-unavailable worker skip behavior and zero secret/traceback leakage in error responses.
+  - [x] 3. Expand `scripts/tracelens.test.js` (`8/8` tests) for external-host detection and idempotent `setup`.
+  - [x] 4. Create `docs/WINDOWS_NATIVE_SETUP.md` documenting Windows PostgreSQL, Redis, ClickHouse (WSL2/external), OTel Collector, and backup/restore operations.
+- **Verification Gates:**
+  - [x] `node --test scripts/tracelens.test.js`: **8/8** tests passing.
+  - [x] `python -m pytest backend/tests -v`: **44/44** tests passing.
+  - [x] `pnpm run typecheck`, `pnpm run test`, `pnpm run lint`, `pnpm run build`: All passing.
+  - [ ] Live PostgreSQL 16, ClickHouse 24, Redis 7, OTel Collector, real AI provider, backup/restore drill, and Playwright Chromium E2E: **BLOCKED on host** (daemons, Chromium, and `TRACELENS_AI_API_KEY` absent on this host).
+
+---
+
+### Phase 13 — Native Infrastructure Provisioning & Full-System Integration (Partial — Live Host Daemons Blocked)
+- **Objective:** Extend native Windows/WSL2 infrastructure orchestration (`initdb`/`pg_ctl`, WSL2 ClickHouse detection) and execute all available release-readiness verification suites without Docker.
+- **Status:** **PARTIAL / BLOCKED ON HOST INFRASTRUCTURE**
+- **Key Tasks:**
+  - [x] 1. Add safe `.tracelens/pgdata` initialization (`ensureLocalPostgresDataDir`), `pg_ctl` start/stop tracking, and WSL2 `clickhouse-server` detection (`detectWslClickHouse`) to `scripts/infra.js`.
+  - [x] 2. Expand `scripts/tracelens.test.js` (`9/9` tests) covering `PG_VERSION` preservation.
+  - [x] 3. Update `docs/WINDOWS_NATIVE_SETUP.md`, `docs/PROJECT_CONTEXT.md`, and `docs/IMPLEMENTATION_PLAN.md`.
+- **Verification Gates:**
+  - [x] `node --test scripts/tracelens.test.js`: **9/9** tests passing.
+  - [x] `python -m pytest backend/tests -v`: **44/44** tests passing.
+  - [x] `pnpm run typecheck`, `pnpm run test`, `pnpm run lint`, `pnpm run build`: All passing.
+  - [ ] Live PostgreSQL 16, ClickHouse 24 (native/WSL2), Redis 7, OTel Collector, real AI provider, backup/restore drill, and Playwright Chromium E2E: **BLOCKED on host** (no installed DB/Redis/Collector binaries, no WSL2 Linux distro, no Chromium, and no AI API key).
 
 ---
 

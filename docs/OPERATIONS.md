@@ -1,7 +1,7 @@
 # TraceLens — Operations & Deployment Guide
 
-**Version:** 1.0  
-**Scope:** Self-hosted deployment, database initialization, monitoring, backup/restore, security hardening, and troubleshooting.
+**Version:** 1.1  
+**Scope:** Self-hosted deployment, database initialization, monitoring, backup/restore, security hardening, and troubleshooting. See [PRODUCTION_DEPLOYMENT.md](PRODUCTION_DEPLOYMENT.md) for the full production release checklist.
 
 ---
 
@@ -23,7 +23,17 @@
 
 ## 2. Deployment & Initialization
 
-### 2.1 Docker Compose Startup
+### 2.0 Docker-Free Native CLI (Recommended for Native Hosts)
+```bash
+pnpm tracelens doctor           # Verify Node, Python, PostgreSQL, ClickHouse, Redis, OTel, and AI config
+pnpm tracelens migrate upgrade  # Run Alembic PostgreSQL migrations
+pnpm tracelens migrate clickhouse
+pnpm tracelens dev              # Start FastAPI, Next.js, and Worker together
+pnpm tracelens status           # Inspect tracked PIDs and live dependency probes
+pnpm tracelens stop             # Stop tracked native processes cleanly
+```
+
+### 2.1 Docker Compose Startup (Optional Containerized Convenience)
 ```bash
 cp .env.example .env
 # Edit .env with secure passwords and TRACELENS_SECRET_KEY

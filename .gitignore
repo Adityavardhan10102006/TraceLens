@@ -53,6 +53,8 @@ pnpm-debug.log*
 postgres_data/
 clickhouse_data/
 redis_data/
+.tracelens/
+backups/
 *.ch_data/
 *.sqlite
 *.sqlite-journal
