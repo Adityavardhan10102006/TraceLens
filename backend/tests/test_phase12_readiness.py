@@ -8,6 +8,8 @@ import uuid
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app.ai.base import AIProviderError
+from app.ai.providers import AnthropicProvider, GeminiProvider, OpenAIProvider, create_ai_provider
 from app.core.config import Settings
 from app.core.database import get_db
 from app.core.locks import RedisUnavailableError
@@ -102,3 +104,35 @@ def test_error_responses_do_not_leak_secrets_or_stack_traces() -> None:
             assert "Traceback" not in text
 
     asyncio.run(_run())
+
+
+def test_ai_provider_factory_selection_and_no_key_leakage() -> None:
+    """create_ai_provider selects OpenAI, Anthropic, Gemini and never leaks API keys in errors."""
+    for prov_name, expected_cls in (
+        ("openai", OpenAIProvider),
+        ("anthropic", AnthropicProvider),
+        ("gemini", GeminiProvider),
+    ):
+        cfg = Settings(
+            TRACELENS_ENV="test",
+            TRACELENS_SECRET_KEY="test-secret-key-at-least-32-chars-long!",
+            TRACELENS_AI_ENABLED=True,
+            TRACELENS_AI_PROVIDER=prov_name,
+            TRACELENS_AI_API_KEY="sk-test-secret-key-999999",
+            TRACELENS_AI_MODEL="test-model",
+        )
+        instance = create_ai_provider(cfg)
+        assert isinstance(instance, expected_cls)
+
+        missing_key_cfg = Settings(
+            TRACELENS_ENV="test",
+            TRACELENS_SECRET_KEY="test-secret-key-at-least-32-chars-long!",
+            TRACELENS_AI_ENABLED=True,
+            TRACELENS_AI_PROVIDER=prov_name,
+            TRACELENS_AI_API_KEY="",
+            TRACELENS_AI_MODEL="test-model",
+        )
+        with pytest.raises(AIProviderError) as exc_info:
+            create_ai_provider(missing_key_cfg)
+        assert exc_info.value.category == "configuration_error"
+        assert "sk-test" not in str(exc_info.value)

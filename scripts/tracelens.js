@@ -406,6 +406,7 @@ async function cmdStatus() {
 async function runDoctorChecks(rootDir = ROOT_DIR) {
   const { env, envFilePresent } = loadEnv(rootDir);
   const config = resolveRuntimeConfig(env);
+  const infra = detectInfrastructure(config);
   const checks = [];
 
   const record = (name, status, detail) => {
@@ -447,6 +448,8 @@ async function runDoctorChecks(rootDir = ROOT_DIR) {
     record("Environment Config (.env)", "FAIL", ".env file missing in production mode");
   } else if (!validation.valid) {
     record("Environment Config (.env)", "FAIL", validation.errors.join("; "));
+  } else if (validation.warnings.length > 0) {
+    record("Environment Config (.env)", "WARNING", validation.warnings.join("; "));
   } else {
     record(
       "Environment Config (.env)",
@@ -510,12 +513,19 @@ async function runDoctorChecks(rootDir = ROOT_DIR) {
       mig.status === 0 ? (mig.stdout.trim() || "No revision applied yet") : mig.stderr.trim()
     );
   } else {
+    const pgMissing = !infra.postgres.external && !infra.postgres.executable;
     record(
       "PostgreSQL Connectivity",
-      "FAIL",
-      (pgProbe.stderr || "PostgreSQL unreachable").split(/\r?\n/).slice(-2)[0]
+      pgMissing ? "BLOCKED" : "FAIL",
+      pgMissing
+        ? infra.postgres.installHint
+        : (pgProbe.stderr || "PostgreSQL unreachable").split(/\r?\n/).slice(-2)[0]
     );
-    record("PostgreSQL Alembic State", "FAIL", "Skipped because PostgreSQL is unreachable");
+    record(
+      "PostgreSQL Alembic State",
+      pgMissing ? "BLOCKED" : "FAIL",
+      "Skipped because PostgreSQL is unreachable"
+    );
   }
 
   // 7. ClickHouse connectivity & schema
@@ -546,16 +556,30 @@ async function runDoctorChecks(rootDir = ROOT_DIR) {
       chTbl.ok ? `${count}/3 telemetry tables present in '${config.clickhouse.db}'` : chTbl.message
     );
   } else {
-    record("ClickHouse Connectivity", "FAIL", chVer.message);
-    record("ClickHouse Telemetry Schema", "FAIL", "Skipped because ClickHouse is unreachable");
+    const chMissing = !infra.clickhouse.external && !infra.clickhouse.executable;
+    record(
+      "ClickHouse Connectivity",
+      chMissing ? "BLOCKED" : "FAIL",
+      chMissing ? infra.clickhouse.installHint : chVer.message
+    );
+    record(
+      "ClickHouse Telemetry Schema",
+      chMissing ? "BLOCKED" : "FAIL",
+      "Skipped because ClickHouse is unreachable"
+    );
   }
 
   // 8. Redis connectivity
   const redisRes = await probeRedisPing(config.redis.host, config.redis.port);
+  const redisMissing = !redisRes.ok && !infra.redis.external && !infra.redis.executable;
   record(
     "Redis Connectivity",
-    redisRes.ok ? "PASS" : "FAIL",
-    redisRes.ok ? `PONG (${redisRes.latencyMs}ms)` : redisRes.message
+    redisRes.ok ? "PASS" : redisMissing ? "BLOCKED" : "FAIL",
+    redisRes.ok
+      ? `PONG (${redisRes.latencyMs}ms)`
+      : redisMissing
+      ? infra.redis.installHint
+      : redisRes.message
   );
 
   // 9. OTel Collector
@@ -586,21 +610,32 @@ async function runDoctorChecks(rootDir = ROOT_DIR) {
   return checks;
 }
 
-async function cmdDoctor() {
+async function cmdDoctor(args = []) {
   const checks = await runDoctorChecks(ROOT_DIR);
+  const summary = {
+    pass: checks.filter((c) => c.status === "PASS").length,
+    fail: checks.filter((c) => c.status === "FAIL").length,
+    warning: checks.filter((c) => c.status === "WARNING").length,
+    notConfigured: checks.filter((c) => c.status === "NOT CONFIGURED").length,
+    blocked: checks.filter((c) => c.status === "BLOCKED").length,
+  };
+  const hasBlocking = summary.fail > 0 || summary.blocked > 0;
+
+  if (args.includes("--json")) {
+    console.log(JSON.stringify({ summary, checks }, null, 2));
+    process.exit(hasBlocking ? 1 : 0);
+  }
+
   console.log("TraceLens Native Environment Doctor");
-  console.log("=".repeat(72));
-  let hasFailure = false;
+  console.log("=".repeat(76));
   for (const c of checks) {
-    if (c.status === "FAIL") hasFailure = true;
     console.log(`[${c.status.padEnd(14)}] ${c.name.padEnd(30)} ${c.detail}`);
   }
-  const passed = checks.filter((c) => c.status === "PASS").length;
-  const failed = checks.filter((c) => c.status === "FAIL").length;
-  const notConf = checks.filter((c) => c.status === "NOT CONFIGURED").length;
-  console.log("-".repeat(72));
-  console.log(`Summary: ${passed} PASS, ${failed} FAIL, ${notConf} NOT CONFIGURED`);
-  process.exit(hasFailure ? 1 : 0);
+  console.log("-".repeat(76));
+  console.log(
+    `Summary: ${summary.pass} PASS, ${summary.fail} FAIL, ${summary.warning} WARNING, ${summary.notConfigured} NOT CONFIGURED, ${summary.blocked} BLOCKED`
+  );
+  process.exit(hasBlocking ? 1 : 0);
 }
 
 async function cmdMigrate(args) {
@@ -803,6 +838,11 @@ async function cmdInfra(args) {
     stopLocalInfra();
     return;
   }
+  if (sub === "restart") {
+    stopLocalInfra();
+    const ok = await startLocalInfra({ probeTcp, probeHttp, probeRedisPing });
+    process.exit(ok ? 0 : 1);
+  }
   if (sub === "status") {
     const active = cleanupStaleInfraPids();
     console.log("TraceLens Native Infrastructure Status");
@@ -837,12 +877,13 @@ Usage: pnpm tracelens <command> [options]
 
 Commands:
   setup     Initialize .env, runtime directories, and inspect native dependencies
-  infra     Manage native infrastructure (install|start|stop|status)
+  infra     Manage native infrastructure (install|start|stop|restart|status)
   dev       Start FastAPI (--reload), Next.js dev server, and background worker
   start     Start FastAPI, Next.js production server, and background worker
+  restart   Stop tracked processes and restart in dev or start mode
   stop      Stop tracked native processes cleanly
   status    Show tracked process PIDs and live dependency health probes
-  doctor    Verify Node, Python, PostgreSQL, ClickHouse, Redis, OTel, and AI readiness
+  doctor    Verify runtime & backing services (--json for machine-readable output)
   migrate   Run Alembic migrations (upgrade|status|heads|clickhouse)
   worker    Run the background alert evaluation worker
   backup    Create SHA-256 verified PostgreSQL and ClickHouse backups
@@ -867,11 +908,15 @@ async function main() {
     case "stop":
       await cmdStop();
       break;
+    case "restart":
+      await cmdStop();
+      await cmdStartOrDev({ mode: args[0] === "start" ? "start" : "dev" });
+      break;
     case "status":
       await cmdStatus();
       break;
     case "doctor":
-      await cmdDoctor();
+      await cmdDoctor(args);
       break;
     case "migrate":
       await cmdMigrate(args);

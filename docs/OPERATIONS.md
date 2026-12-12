@@ -7,11 +7,10 @@
 
 ## 1. Prerequisites
 
-- **Containerized Deployment:** Docker Engine 24+ and Docker Compose v2.20+.
-- **Native / Docker-Free Local Dev:**
-  - Python 3.12+ (with `backend/requirements.txt`)
+- **Native / Docker-Free Runtime:**
+  - Python 3.11+ (with `backend/requirements.txt`)
   - Node.js 20+ and `pnpm` 10+
-  - PostgreSQL 16+, ClickHouse 24 LTS, Redis 7+
+  - PostgreSQL 16+, ClickHouse 24 LTS (WSL2 or external host on Windows), Redis 7+, and optional OpenTelemetry Collector (`otelcol-contrib`)
 - **Required Environment Variables:** Copy `.env.example` to `.env` and configure:
   - `TRACELENS_SECRET_KEY`: Cryptographic secret (minimum 32 random bytes in production).
   - `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DATABASE_URL`
@@ -23,26 +22,18 @@
 
 ## 2. Deployment & Initialization
 
-### 2.0 Docker-Free Native CLI (Recommended for Native Hosts)
+### 2.0 Docker-Free Native CLI
 ```bash
-pnpm tracelens doctor           # Verify Node, Python, PostgreSQL, ClickHouse, Redis, OTel, and AI config
-pnpm tracelens migrate upgrade  # Run Alembic PostgreSQL migrations
-pnpm tracelens migrate clickhouse
-pnpm tracelens dev              # Start FastAPI, Next.js, and Worker together
-pnpm tracelens status           # Inspect tracked PIDs and live dependency probes
-pnpm tracelens stop             # Stop tracked native processes cleanly
-```
-
-### 2.1 Docker Compose Startup (Optional Containerized Convenience)
-```bash
-cp .env.example .env
-# Edit .env with secure passwords and TRACELENS_SECRET_KEY
-docker compose up -d --build
-```
-
-To also run the synthetic telemetry generator (`sample-app`):
-```bash
-TRACELENS_INGESTION_KEY=tl_live_your_key docker compose --profile sample up -d sample-app
+pnpm tracelens setup              # Initialize .env and runtime directories
+pnpm tracelens doctor --json      # Verify Node, Python, PostgreSQL, ClickHouse, Redis, OTel, and AI config
+pnpm tracelens infra start        # Start local native services when installed
+pnpm tracelens migrate upgrade    # Run Alembic PostgreSQL migrations
+pnpm tracelens migrate clickhouse # Initialize ClickHouse telemetry tables & TTL
+pnpm tracelens dev                # Start FastAPI, Next.js, and Worker together
+pnpm tracelens start              # Start in production mode (strict secret/DB/AI checks)
+pnpm tracelens status             # Inspect tracked PIDs and live dependency probes
+pnpm tracelens restart            # Restart tracked native processes cleanly
+pnpm tracelens stop               # Stop tracked native processes cleanly
 ```
 
 ### 2.2 PostgreSQL Migrations

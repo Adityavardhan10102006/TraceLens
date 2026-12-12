@@ -95,10 +95,10 @@ test("probeRedisPing speaks RESP2 PING and fails cleanly when offline", async ()
   assert.equal(failRes.ok, false);
 });
 
-test("runDoctorChecks returns structured PASS/FAIL/NOT CONFIGURED statuses", async () => {
+test("runDoctorChecks returns structured PASS/FAIL/WARNING/NOT CONFIGURED/BLOCKED statuses", async () => {
   const checks = await runDoctorChecks();
   assert.ok(Array.isArray(checks) && checks.length >= 8);
-  const validStatuses = new Set(["PASS", "FAIL", "NOT CONFIGURED"]);
+  const validStatuses = new Set(["PASS", "FAIL", "WARNING", "NOT CONFIGURED", "BLOCKED"]);
   for (const c of checks) {
     assert.ok(validStatuses.has(c.status), `Unexpected status ${c.status}`);
     assert.ok(c.name && c.detail);

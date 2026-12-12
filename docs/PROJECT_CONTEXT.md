@@ -1,9 +1,9 @@
 # TraceLens — Persistent Project Context
 
 **Document Purpose:** Living operational and architectural reference for TraceLens, maintained across all engineering phases to guarantee continuity, trace design decisions, and track implementation progress against specifications.  
-**Current Phase:** Phase 13 (Native Orchestration & Test Suites Complete; Live Host Services Pending Provisioning)  
-**Last Updated:** 2026-12-11  
-**Version:** 2.3.0  
+**Current Phase:** Phase 14 — Final Release Phase (COMPLETE WITH EXTERNAL BLOCKERS)  
+**Last Updated:** 2026-12-12  
+**Version:** 2.4.0  
 
 ---
 
@@ -345,10 +345,10 @@ Phase 01 established the core application foundation and development environment
 | **Phase 11: Docker-Free Native Runtime & CLI** | **DONE (Native CLI & Tests Verified; Live External Services Blocked on Host)** | Added `pnpm-workspace.yaml`, `scripts/env.js` (`.env` loader, production validator, secret redactor), `scripts/tracelens.js` (`pnpm tracelens dev|start|stop|status|doctor|migrate|worker|backup|restore`), `scripts/tracelens.test.js` (`6/6` passing), `42/42` backend pytest passing, frontend `typecheck`/`vitest`/`lint`/`next build` passing. Live PostgreSQL/ClickHouse/Redis daemons remain absent on this host (reported accurately by `pnpm tracelens doctor`). |
 | **Phase 12: Windows-Native Provisioning & Live Verification** | **PARTIAL (Provisioning CLI, Readiness Tests & Windows Guide Complete; Live Daemons Blocked on Host)** | Added `scripts/infra.js` (`setup`, `infra install|start|stop|status`, binary/external-host discovery, stale PID cleanup), `backend/tests/test_phase12_readiness.py`, `docs/WINDOWS_NATIVE_SETUP.md`, expanded `scripts/tracelens.test.js` (`8/8` passing). Live PostgreSQL, ClickHouse, Redis, OTel Collector, AI provider, backup/restore, and Playwright Chromium E2E remain **BLOCKED** on this host due to absent local daemons, Chromium, and AI API keys. |
 | **Phase 13: Native Provisioning & Full-System Integration** | **PARTIAL (Safe `initdb`/`pg_ctl` & WSL2 ClickHouse Orchestration Complete; Live Host Daemons Blocked)** | Added safe `.tracelens/pgdata` `initdb` + `pg_ctl` lifecycle management and WSL2 `clickhouse-server` detection/start in `scripts/infra.js`, expanded `scripts/tracelens.test.js` (`9/9` passing), `44/44` backend pytest passing, frontend `typecheck`/`vitest`/`lint`/`next build` passing. Live PostgreSQL/ClickHouse/Redis/Collector/AI/Playwright verification remains **BLOCKED** on this host without installed daemons/WSL distro/Chromium/AI keys. |
+| **Phase 14: Final Integration, Security Audit & Release** | **COMPLETE WITH EXTERNAL BLOCKERS (Final Phase)** | Removed all Dockerfiles and `docker-compose.yml`; added `doctor --json` (`PASS`/`FAIL`/`WARNING`/`NOT CONFIGURED`/`BLOCKED`) and `restart`/`infra restart`; verified AI provider factory & no-key-leakage tests (`45/45` pytest, `9/9` CLI tests, frontend `typecheck`/`vitest`/`lint`/`build`); published `docs/SECURITY_AUDIT.md` and `docs/FINAL_RELEASE_REPORT.md`. Live PG/CH/Redis/Collector/AI/Playwright/Backup drills remain **BLOCKED** on host without external services/credentials. |
 
 ---
 
-## 14. Recommended Next Implementation Phase
+## 14. Project Release Status (Final)
 
-**Operational Deployment & Live Infrastructure Verification (Target Environment)**  
-Run `docker compose up -d --build`, `alembic upgrade head`, backup/restore script verification, and `pnpm run test:e2e` on a host with Docker Engine, PostgreSQL 16, ClickHouse 24, Redis 7, and Playwright Chromium installed.
+**Phase 14 is the final development phase.** No Phase 15 exists. On a target host with PostgreSQL 16, ClickHouse 24, Redis 7, and optional OpenTelemetry Collector / AI credentials provisioned, run `pnpm tracelens doctor --json`, `pnpm tracelens migrate upgrade`, `pnpm tracelens migrate clickhouse`, and `pnpm tracelens start`.

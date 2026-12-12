@@ -47,18 +47,20 @@ TraceLens/
 │   ├── PROJECT_AUDIT.md         # Initial baseline audit and gap analysis
 │   ├── PROJECT_CONTEXT.md       # Persistent living project reference
 │   ├── OPERATIONS.md            # Operational runbook & backup procedures
-│   ├── PRODUCTION_DEPLOYMENT.md # Production deployment & release guide
+│   ├── WINDOWS_NATIVE_SETUP.md  # Windows-native Docker-free setup guide
+│   ├── SECURITY_AUDIT.md        # Production security audit findings
+│   ├── FINAL_RELEASE_REPORT.md  # Phase 14 final release verification matrix
 │   └── IMPLEMENTATION_PLAN.md   # Implementation roadmap & phase gates
 ├── infrastructure/
-│   ├── docker/                # Deployment configurations
 │   └── scripts/               # Backup and restore utilities
-├── sample-app/                # Synthetic multi-service generator (Phase 08)
+├── sample-app/                # OpenTelemetry-instrumented sample application
 ├── scripts/
-│   ├── status.js              # Service connectivity and health monitor
-│   ├── stop.js                # Local development process stopper
-│   └── test-servers.js        # Automated startup verification suite
-├── package.json               # Root scripts & dev orchestrator (concurrently)
-├── docker-compose.yml         # Containerized production & testing stack
+│   ├── env.js                 # Centralized .env loader, validator & redactor
+│   ├── infra.js               # Native infrastructure discovery & lifecycle
+│   ├── tracelens.js           # Unified Node.js operational CLI
+│   └── tracelens.test.js      # Node.js CLI automated test suite
+├── package.json               # Root scripts & tracelens CLI
+├── pnpm-workspace.yaml        # pnpm workspace definition (apps/*)
 ├── .env.example               # Full environment configuration specification
 └── README.md                  # This file
 ```

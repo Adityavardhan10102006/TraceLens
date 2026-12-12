@@ -300,6 +300,22 @@ flowchart TD
 
 ---
 
+### Phase 14 — Final System Integration, Production Readiness & Release (FINAL PHASE — COMPLETE WITH EXTERNAL BLOCKERS — 2026-12-12)
+- **Objective:** Consolidate TraceLens as a Docker-free native release, harden CLI diagnostics (`doctor --json`, `restart`), complete security & AI adapter audits, synchronize final release docs, and verify all locally executable suites.
+- **Status:** **COMPLETE WITH EXTERNAL BLOCKERS (Final Phase — No Phase 15)**
+- **Key Tasks:**
+  - [x] 1. Eliminate all Docker files (`docker-compose.yml`, `backend/Dockerfile`, `apps/web/Dockerfile`, `sample-app/Dockerfile`) and obsolete Docker instructions.
+  - [x] 2. Enhance `scripts/tracelens.js` with `doctor --json` (`PASS`/`FAIL`/`WARNING`/`NOT CONFIGURED`/`BLOCKED`) and `restart` / `infra restart`.
+  - [x] 3. Add AI provider factory & non-key-leakage tests (`test_ai_provider_factory_selection_and_no_key_leakage`) in `backend/tests/test_phase12_readiness.py`.
+  - [x] 4. Publish `docs/SECURITY_AUDIT.md`, `docs/FINAL_RELEASE_REPORT.md`, and synchronize `README.md`, `docs/OPERATIONS.md`, and `docs/PROJECT_CONTEXT.md`.
+- **Final Verification Gates:**
+  - [x] `node --test scripts/tracelens.test.js`: **9/9** passing.
+  - [x] `python -m pytest backend/tests -v`: **45/45** passing.
+  - [x] `pnpm --filter tracelens-web run typecheck && test && lint && build`: All passing (5/5 Vitest, 0 lint/TS errors, 15 routes built).
+  - [ ] Live PostgreSQL 16, ClickHouse 24, Redis 7, OTel Collector, live AI provider, backup/restore drills, and Playwright Chromium E2E: **BLOCKED on host** (dependencies/credentials absent).
+
+---
+
 ## 4. Implementation Tracking & Stage Gate Protocol
 
 To maintain production engineering rigor, implementation proceeds sequentially:
